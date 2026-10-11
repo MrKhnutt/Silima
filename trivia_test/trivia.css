@@ -1,0 +1,67 @@
+.trivia-box {
+    background-color: blue;
+    width: 50vw;
+
+    /* justify-content: center; */
+    /* align-content: center; */
+    position:absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+
+    display: grid;
+    grid-template-areas: 
+        "question"
+        "answer";
+    grid-template-rows: 1fr 2fr;
+
+    gap: 5px;
+    padding: 10px;
+    padding-left: 15px;
+    padding-right: 15px;
+
+    border-radius: 5px;
+}
+.question-header {
+    background-color: white;
+
+    display:flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    /* vertical-align: middle; */
+    
+
+    font-size: x-large;
+    
+    grid-area: question;
+    border-radius: 5px;
+
+    /* margin: 10px; */
+    margin-bottom: 10px;
+    padding: 5px;
+    /* padding-bottom: 15px; */
+    /* gap: 5px; */
+}
+.answers {
+    /* background-color: red; */
+    display: grid;
+    grid-area: answer;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    padding: 5px;
+
+}
+.answers button {
+    background-color: rgba(255,255,255,100);
+    padding: 10px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    
+    text-align: center;
+    font-size: large;
+
+    border-radius: 5px;
+}
