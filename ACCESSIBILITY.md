@@ -1,4 +1,4 @@
-# Accessibility
+# ![Alt text](./media/logo/silimaLogoWhite.svg)
 
 Silima is a classroom-oriented application that allows students to collectively control a video game by submitting inputs through a web browser. Accessibility is a development priority: students should be able to participate meaningfully regardless of disability, input method, or access.
 
