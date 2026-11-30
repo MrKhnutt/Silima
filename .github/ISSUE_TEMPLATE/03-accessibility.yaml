@@ -1,0 +1,70 @@
+name: Accessibility request
+description: Report an accessibility barrier or suggest an accessibility improvement.
+title: '[Accessibility]: '
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anyone can report an accessibility barrier. You do not need to disclose a disability, diagnosis, IEP, or other medical information. Issues are public. Do not include user's and/or client's personally identifiable information. Describe the interaction or barrier rather than the individual.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: Accessibility barrier or improvement
+      description: What is difficult, impossible, or uncomfortable to do? Suggestions for future improvements are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of accessibility
+      description: Select any relevant areas. This is optional.
+      multiple: true
+      options:
+        - Keyboard navigation or alternative input
+        - Screen readers or nonvisual access
+        - Text size, contrast, or color perception
+        - Motor access or touch targets
+        - Reading, comprehension, or attention
+        - Timing, voting, or processing speed
+        - Motion, flashing, or sensory sensitivity
+        - Audio or hearing access
+        - Shared gameplay or classroom participation
+        - Other or unsure
+  - type: dropdown
+    id: location
+    attributes:
+      label: Where does this occur?
+      options:
+        - Joining a session
+        - Student controller
+        - Voting or feedback
+        - Administration interface
+        - Shared gameplay or RetroArch
+        - Documentation or setup
+        - Other or unsure
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact on participation
+      options:
+        - Prevents independent participation
+        - Requires assistance or a workaround
+        - Makes participation more difficult
+        - Potential barrier or suggested improvement
+        - Unsure
+  - type: textarea
+    id: desired
+    attributes:
+      label: Desired accessible behavior
+      description: What would make the interaction more accessible? A proposed solution is not required.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Device, software, or access method
+      description: If relevant, include Silima version, browser, device, or assistive technology used. No personal details are needed.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional information
+      description: Optional reproduction steps, workarounds, or relevant accessibility standards. Redact private information from attachments.

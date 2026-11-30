@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest a new feature or improvement to Silima.
+title: '[Feature]: '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Do not include user's and/or client's personally identifiable information. Accessibility-related requests may be submitted using the accessibility form.
+  - type: textarea
+    id: need
+    attributes:
+      label: What problem would this address?
+      description: Describe the limitation or need motivating the request.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed feature
+      description: Describe what you would like Silima to do. Technical implementation details are not necessary.
+    validations:
+      required: true
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who would benefit?
+      multiple: true
+      options:
+        - Students and other participants
+        - Teachers and administrators
+        - School IT staff
+        - Developers and contributors
+        - Other or unsure
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Example use case
+      description: How would this feature be used in practice, in a classroom or elsewhere?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or additional information
+      description: Existing workarounds, sketches, or other ideas, if applicable.
