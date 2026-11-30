@@ -130,6 +130,9 @@ jobs:
           if (Test-Path LICENSE) {
             Copy-Item LICENSE package/
           }
+          if (Test-Path ACCESSIBILITY.md) {
+            Copy-Item ACCESSIBILITY.md package/
+          }
           Copy-Item Silima-Information-Security-Reference.pdf package/
           Copy-Item Silima-Game-Content-Usage.pdf package/
           
@@ -161,6 +164,7 @@ jobs:
           [ -f README.md ] && cp README.md package/
           [ -f SECURITY.md ] && cp SECURITY.md package/
           [ -f LICENSE ] && cp LICENSE package/
+          [ -f ACCESSIBILITY.md ] && cp ACCESSIBILITY.md package/
 
           cp Silima-Information-Security-Reference.pdf package/
           cp Silima-Game-Content-Usage.pdf package/
