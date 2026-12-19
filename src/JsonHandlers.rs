@@ -44,3 +44,10 @@ pub fn sendVersion() -> std::string::String {
         value: SILIMA_BUILD_VER
     }).unwrap()
 }
+pub fn sendClientBCInterval(period: usize) -> std::string::String {
+    serde_json::to_string( &JsonPackage {
+        r#type: "broadcast-interval",
+        msg: "",
+        value: period
+    }).unwrap()
+}

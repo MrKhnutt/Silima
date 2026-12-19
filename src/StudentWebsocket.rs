@@ -2,7 +2,7 @@
 
 // dependencies
 use axum::{
-    extract::ws::{Message, WebSocket},
+    Json, extract::ws::{Message, WebSocket},
 };
 use tokio::sync::{broadcast};
 use serde_json::{Value};
@@ -10,7 +10,7 @@ use futures_util::{SinkExt, StreamExt};
 use tokio_util::sync::CancellationToken;
 use std::sync::atomic::Ordering;
 
-use crate::{Events::MessageType, Input};
+use crate::{Events::{AdminAction::SetBroadcastInterval, MessageType}, Input};
 use crate::{
     ATOMIC_ID, 
     JsonHandlers, 
@@ -147,6 +147,15 @@ pub async fn handleClient(
                 SilEvent::ShutdownSignal(_)             => {
                     token.cancel();
                     break;
+                }
+                SilEvent::AdminMessage(SetBroadcastInterval(period)) => {
+                    wsSender.send(
+                        Message::Text(JsonHandlers::sendClientBCInterval(period).into())
+                    ).await;
+                    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+                        format!("Setting Broadcast interval to {period}")
+                        .to_string()
+                    )));
                 }
                 _ => {}
             }

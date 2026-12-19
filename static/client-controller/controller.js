@@ -75,7 +75,7 @@ ws.addEventListener("message", (event) => {
         case "version":
              versionUpdate(data.value, CLIENT_HASH_PROMISE);
              break;
-        case "broadcastInterval":
+        case "broadcast-interval":
             setBroadcastInterval(data.value);
             break;
 
@@ -95,6 +95,8 @@ let broadcastInterval = setInterval(() => {
 function setBroadcastInterval(actions) {
     const NEW_INTERVAL = 
         Math.floor((MILLIS / Number(actions)) + (Math.random() - 0.5));
+
+    clearInterval(broadcastInterval);
 
     // update
     broadcastInterval = setInterval(() => {

@@ -74,6 +74,12 @@
                     <span id="current-period">2000</span> ms
                 </strong>
             </div>
+            <div class="stat-row">
+                <span>Broadcast Period</span>
+                <strong>
+                    <span id="current-period">100</span> ms
+                </strong>
+            </div>
         </section>
 
 
@@ -186,6 +192,28 @@
                 </div>
 
                 <button id="apply-period">
+                    Apply
+                </button>
+            </div>
+            <div class="setting-control">
+                <label for="broadcast-period">
+                    Broadcast Period
+                </label>
+
+                <div>
+                    <input
+                        type="number"
+                        id="broadcast-period"
+                        value="10"
+                        min="1"
+                        max="25"
+                        step="1"
+                    >
+
+                    <span>per second</span>
+                </div>
+
+                <button id="apply-broadcast-period">
                     Apply
                 </button>
             </div>

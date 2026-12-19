@@ -45,7 +45,9 @@ const setDemocracy = document.getElementById("set-democracy");
 const clearVotes = document.getElementById("clear-votes");
 
 const votingPeriod = document.getElementById("voting-period");
+const broadcastPeriod = document.getElementById("broadcast-period");
 const applyPeriod = document.getElementById("apply-period");
+const applyBCPeriod = document.getElementById("apply-broadcast-period");
 
 const disconnectClients = document.getElementById("disconnect-clients");
 const shutdownServer = document.getElementById("shutdown-server");
@@ -352,6 +354,20 @@ applyPeriod.addEventListener("click", () => {
 
     sendMessage({
         type: "set-voting-period",
+        value: period
+    });
+});
+applyBCPeriod.addEventListener("click", () => {
+
+    const period = Number(broadcastPeriod.value);
+
+    if (!Number.isFinite(period) || period < 1 || period > 25) {
+        console.warn("Invalid broadcast period.");
+        return;
+    }
+
+    sendMessage({
+        type: "set-broadcast-interval",
         value: period
     });
 });
