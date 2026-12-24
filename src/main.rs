@@ -176,10 +176,10 @@ async fn main() {
     // if let Err(error) = webbrowser::open(&format!("http://{localIp}:{clientPort}")) {
     //     eprintln!("Could not open client page: {error}");
     // }
-    if let Err(error) = webbrowser::open(&format!("http://silima-{}:{clientPort}", config.administration.name)) {
+    if let Err(error) = webbrowser::open(&format!("http://silima-{}.local:{clientPort}", config.administration.name)) {
         eprintln!("Could not open client page: {error}");
     }
-    if let Err(error) = webbrowser::open(&format!("http://silima-{}:{adminPort}", config.administration.name)) {
+    if let Err(error) = webbrowser::open(&format!("http://silima-{}.local:{adminPort}", config.administration.name)) {
         eprintln!("Could not open admin page: {error}");
     } 
         
