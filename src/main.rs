@@ -87,7 +87,9 @@ async fn main() {
     //         }
     //     }
     // }
-    let _ = readYaml().await;
+
+    // I don't know what I was doing here but it sucks, redo this
+    readYaml().await;
     {
         let mut i = 0;
         loop {
@@ -106,6 +108,9 @@ async fn main() {
             i += 1;
         }
     }
+    let config = readYaml().await.unwrap();
+    // end mess
+
     println!("Students connect to http://{localIp}:{clientPort}");
     println!("Admin connect to http://{localIp}:{adminPort}");
 
@@ -157,20 +162,26 @@ async fn main() {
 
     // name resolution through mdns
     let client_mdns = networking::mdns::mdnsService(
-        "test",
+        &config.administration.name,
         clientListener.local_addr().unwrap().port(),
     );
-    // let admin_mdns = networking::mdns::mdnsService(
-    //     "test",
-    //     adminListener.local_addr().unwrap().port(),
-    // );
+    let admin_mdns = networking::mdns::mdnsService(
+        &config.administration.name,
+        adminListener.local_addr().unwrap().port(),
+    );
 
-    if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
-        eprintln!("Could not open admin page: {error}");
-    } 
-    if let Err(error) = webbrowser::open(&format!("http://{localIp}:{clientPort}")) {
+    // if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
+    //     eprintln!("Could not open admin page: {error}");
+    // } 
+    // if let Err(error) = webbrowser::open(&format!("http://{localIp}:{clientPort}")) {
+    //     eprintln!("Could not open client page: {error}");
+    // }
+    if let Err(error) = webbrowser::open(&format!("http://silima-{}:{clientPort}", config.administration.name)) {
         eprintln!("Could not open client page: {error}");
     }
+    if let Err(error) = webbrowser::open(&format!("http://silima-{}:{adminPort}", config.administration.name)) {
+        eprintln!("Could not open admin page: {error}");
+    } 
         
     println!("{}", format!("Listening on ws://{clientAddr}:{clientPort}/ws"));
 

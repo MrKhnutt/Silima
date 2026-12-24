@@ -1,0 +1,164 @@
+diff --git a/src/core/config.rs b/src/core/config.rs
+index fbc868c..40cfbcd 100644
+--- a/src/core/config.rs
++++ b/src/core/config.rs
+@@ -121,7 +121,7 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
+             })}
+     }
+ }
+-fn YamlReader () -> Result<Config, SilError> {
++pub(crate) fn YamlReader () -> Result<Config, SilError> {
+         let configText =  match std::fs::read_to_string(CONFIG_PATH) {
+             Ok(result) => { result }
+             Err(e) => { 
+diff --git a/src/main.rs b/src/main.rs
+index 910a04f..65d9906 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -88,18 +88,24 @@ async fn main() {
+     //     }
+     // }
+     let _ = readYaml().await;
+-    loop {
+-        match readYaml().await {
+-            Ok(config) => { break; }
+-            Err(e) => {
+-                //todo log error
+-                //todo limit tries
+-                let _ = config::yamlCodeReader(e);
+-                setup::initial_Startup();
++    {
++        let mut i = 0;
++        loop {
++            match readYaml().await {
++                Ok(config) => { break; }
++                Err(e) => {
++                    //todo log error
++                    //todo limit tries
++                    let _ = config::yamlCodeReader(e);
++                    setup::initial_Startup().await;
++                }
+             }
++            if (i > 10) {
++                panic!("too many attempts");
++            }
++            i += 1;
+         }
+     }
+-
+     println!("Students connect to http://{localIp}:{clientPort}");
+     println!("Admin connect to http://{localIp}:{adminPort}");
+ 
+@@ -149,6 +155,16 @@ async fn main() {
+         .await
+         .unwrap();
+ 
++    // name resolution through mdns
++    let client_mdns = networking::mdns::mdnsService(
++        "test",
++        clientListener.local_addr().unwrap().port(),
++    );
++    // let admin_mdns = networking::mdns::mdnsService(
++    //     "test",
++    //     adminListener.local_addr().unwrap().port(),
++    // );
++
+     if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
+         eprintln!("Could not open admin page: {error}");
+     } 
+diff --git a/src/networking/mdns.rs b/src/networking/mdns.rs
+index e69de29..f599492 100644
+--- a/src/networking/mdns.rs
++++ b/src/networking/mdns.rs
+@@ -0,0 +1,56 @@
++use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
++
++use crate::SILIMA_BUILD_VER;
++
++pub fn shutdownMdns(mdns: ServiceDaemon) {
++    mdns.shutdown().unwrap();
++}
++
++pub fn mdnsService(instance_name: &str, port: u16) -> ServiceDaemon {
++    // TODO
++    //   - return Result<SericeDaemon, SilError>
++    //   - validate hostname
++    //   - handle DaemonEvent::NameChange
++    //   - handle logging of errors
++
++    let mdns = ServiceDaemon::new().expect("Failed to create daemon");
++
++    // error monitoring
++    let receiver = mdns.monitor().expect("Failed to monitor daemon");
++    let tokio_monitor = tokio::spawn(async move {
++        loop {
++            tokio::select!{
++                Ok(event) = receiver.recv_async() => {
++                    match event {
++                        mdns_sd::DaemonEvent::Error(error) => {
++                            eprintln!("Daemon error: {error}");
++                        }
++                        _ => {}
++                    }
++                }
++                // TODO sd.token
++                else => { break; }
++            }
++        }
++    });
++
++    let service_type = "_silima._tcp.local.";
++    let properties = [
++        ("version", SILIMA_BUILD_VER),
++        ("role", "test"),
++    ];
++
++    let my_service = ServiceInfo::new(
++        service_type,
++        instance_name,
++        &format!("silima-{}.local.", instance_name.to_lowercase()),
++        "",                 // auto handled
++        port,
++        &properties[..],
++    ).unwrap().enable_addr_auto();
++
++    // Register with the daemon, which publishes the service.
++    mdns.register(my_service).expect("Failed to register our service");
++
++    mdns
++}
+diff --git a/src/networking/setup.rs b/src/networking/setup.rs
+index b6fe931..f09220a 100644
+--- a/src/networking/setup.rs
++++ b/src/networking/setup.rs
+@@ -20,9 +20,7 @@ use std::sync::atomic::AtomicU16;
+ use super::protocol;
+ 
+ use crate::{
+-    config::{Config, readYaml, writeYaml},
+-    core::events,
+-    networking,
++    config::{Config, readYaml, writeYaml}, core::{config::YamlReader, events}, networking,
+ };
+ 
+ pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
+@@ -116,7 +114,7 @@ pub async fn handleClient(
+                     };
+                     if recvJson["type"] != "config-set" { continue; }
+                     
+-                    let mut setConfig: Config = readYaml().await.unwrap();
++                    let mut setConfig: Config = YamlReader().unwrap();
+                     // let mut setConfig: Config = match readYaml() {
+                     //     Ok(cfg) => { cfg }
+                     //     _ => {
+@@ -135,7 +133,9 @@ pub async fn handleClient(
+                                 .to_string()
+                             ).unwrap();
+ 
+-                    writeYaml(&setConfig);
++                    if let Err(e) = writeYaml(&setConfig) {
++                        eprintln!("config failed: {e}");
++                    }
+                     break;
+                 }
+                 Some(Ok(Message::Close(_))) => { break; }

@@ -123,8 +123,10 @@ pub async fn handleClient(
                     //         continue;
                     //     }
                     // };
-                    setConfig.administration.name   = recvJson["room-name"].to_string();
-                    setConfig.paths.saves           = recvJson["save-location"].to_string();
+                    setConfig.administration.name   
+                        = recvJson["room-name"].as_str().unwrap().to_owned();
+                    setConfig.paths.saves           
+                        = recvJson["save-location"].as_str().unwrap().to_owned();
                     setConfig.administration.password 
                         = networking::hashPassword(
                             &recvJson["password"]
