@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Value as yamlValue};
 
+// TODO clean this up
 use crate::{Initial, error::{SilError, ErrorCode}};
 
 #[derive(serde::Deserialize, Serialize, Clone)]
@@ -55,7 +56,7 @@ pub struct Config {
 }
 
 const CONFIG_PATH: &str = "./config.yaml";
-const DEFAULT_CONFIG: &str = include_str!("../scripts/config.default.yaml");
+const DEFAULT_CONFIG: &str = include_str!("./config.default.yaml");
 
 fn remakeYaml() -> Result<(), std::io::Error> {
     match std::fs::write(CONFIG_PATH, DEFAULT_CONFIG) {

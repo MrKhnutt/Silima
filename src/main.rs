@@ -24,7 +24,17 @@ mod gameplay;
 mod networking;
 mod core;
 
-use crate::{config::{Config, readYaml}, events::{Input, SilEvent}};
+use crate::core::{
+    config::{Config, readYaml},
+    events::{Input, SilEvent},
+};
+use crate::core::config;
+use crate::networking::{
+    admin,
+    students,
+    setup,
+};
+use crate::emulation::retroarch;
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");

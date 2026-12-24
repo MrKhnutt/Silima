@@ -9,9 +9,17 @@ use serde_json::{Value};
 use futures_util::{SinkExt, StreamExt};
 use tokio_util::sync::CancellationToken;
 
-// use crate::Input;
+use super::protocol;
+use super::verifyPassword;
+
 use crate::{
-    config, events::{AdminAction::GamemodeChange, MessageType}, protocol, networking::{self, hashPassword}, SilEvent
+    core::config,
+    core::events::{
+        AdminAction::GamemodeChange,
+        MessageType,
+        SilEvent,
+    },
+    networking::{self, hashPassword},
 };
 
 /// Creates a websocket that facilitates connection between the provided webpage

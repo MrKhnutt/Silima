@@ -10,7 +10,7 @@ use futures_util::{SinkExt, StreamExt};
 use tokio_util::sync::CancellationToken;
 use std::sync::atomic::Ordering;
 
-use crate::{events::MessageType, Input};
+use crate::core::events::{MessageType, Input};
 use crate::{
     ATOMIC_ID, 
     protocol, 

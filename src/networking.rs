@@ -4,6 +4,7 @@ pub mod admin;
 pub mod mdns;
 pub mod students;
 pub mod protocol;
+pub mod setup;
 
 // dependencies
 use axum::{
