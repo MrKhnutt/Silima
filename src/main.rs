@@ -101,9 +101,10 @@ async fn main() {
                 }
             }
             if (i > 10) {
-                eprint!("too many attempts");
+                panic!("too many attempts");
             }
         }
+        i += 1;
     }
     println!("Students connect to http://{localIp}:{clientPort}");
     println!("Admin connect to http://{localIp}:{adminPort}");
@@ -154,14 +155,15 @@ async fn main() {
         .await
         .unwrap();
 
+    // name resolution through mdns
     let client_mdns = networking::mdns::mdnsService(
         "test",
         clientListener.local_addr().unwrap().port(),
     );
-    let admin_mdns = networking::mdns::mdnsService(
-        "test",
-        adminListener.local_addr().unwrap().port(),
-    );
+    // let admin_mdns = networking::mdns::mdnsService(
+    //     "test",
+    //     adminListener.local_addr().unwrap().port(),
+    // );
 
     if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
         eprintln!("Could not open admin page: {error}");
