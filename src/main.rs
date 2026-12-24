@@ -88,18 +88,23 @@ async fn main() {
     //     }
     // }
     let _ = readYaml().await;
-    loop {
-        match readYaml().await {
-            Ok(config) => { break; }
-            Err(e) => {
-                //todo log error
-                //todo limit tries
-                let _ = config::yamlCodeReader(e);
-                setup::initial_Startup();
+    {
+        let mut i = 0;
+        loop {
+            match readYaml().await {
+                Ok(config) => { break; }
+                Err(e) => {
+                    //todo log error
+                    //todo limit tries
+                    let _ = config::yamlCodeReader(e);
+                    setup::initial_Startup();
+                }
+            }
+            if (i > 10) {
+                eprint!("too many attempts");
             }
         }
     }
-
     println!("Students connect to http://{localIp}:{clientPort}");
     println!("Admin connect to http://{localIp}:{adminPort}");
 
@@ -148,6 +153,15 @@ async fn main() {
     let adminListener = TcpListener::bind(format!("{adminAddr}:{adminPort}"))
         .await
         .unwrap();
+
+    let client_mdns = networking::mdns::mdnsService(
+        "test",
+        clientListener.local_addr().unwrap().port(),
+    );
+    let admin_mdns = networking::mdns::mdnsService(
+        "test",
+        adminListener.local_addr().unwrap().port(),
+    );
 
     if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
         eprintln!("Could not open admin page: {error}");
