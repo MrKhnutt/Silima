@@ -37,7 +37,7 @@ gamemode-defaults:
   anarchy-defaults:
     <<: *server-defaults
     polling: false  # pending implementation of circular poll
-    voting period: 8
+    voting-period: 8
 
   pause-defaults:
     <<: *server-defaults
