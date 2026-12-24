@@ -97,14 +97,14 @@ async fn main() {
                     //todo log error
                     //todo limit tries
                     let _ = config::yamlCodeReader(e);
-                    setup::initial_Startup();
+                    setup::initial_Startup().await;
                 }
             }
             if (i > 10) {
                 panic!("too many attempts");
             }
+            i += 1;
         }
-        i += 1;
     }
     println!("Students connect to http://{localIp}:{clientPort}");
     println!("Admin connect to http://{localIp}:{adminPort}");

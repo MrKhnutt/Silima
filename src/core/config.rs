@@ -121,7 +121,7 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
             })}
     }
 }
-fn YamlReader () -> Result<Config, SilError> {
+pub(crate) fn YamlReader () -> Result<Config, SilError> {
         let configText =  match std::fs::read_to_string(CONFIG_PATH) {
             Ok(result) => { result }
             Err(e) => { 

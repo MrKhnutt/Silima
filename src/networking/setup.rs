@@ -20,9 +20,7 @@ use std::sync::atomic::AtomicU16;
 use super::protocol;
 
 use crate::{
-    config::{Config, readYaml, writeYaml},
-    core::events,
-    networking,
+    config::{Config, readYaml, writeYaml}, core::{config::YamlReader, events}, networking,
 };
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
@@ -116,7 +114,7 @@ pub async fn handleClient(
                     };
                     if recvJson["type"] != "config-set" { continue; }
                     
-                    let mut setConfig: Config = readYaml().await.unwrap();
+                    let mut setConfig: Config = YamlReader().unwrap();
                     // let mut setConfig: Config = match readYaml() {
                     //     Ok(cfg) => { cfg }
                     //     _ => {
@@ -135,7 +133,9 @@ pub async fn handleClient(
                                 .to_string()
                             ).unwrap();
 
-                    writeYaml(&setConfig);
+                    if let Err(e) = writeYaml(&setConfig) {
+                        eprintln!("config failed: {e}");
+                    }
                     break;
                 }
                 Some(Ok(Message::Close(_))) => { break; }
