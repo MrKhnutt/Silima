@@ -26,7 +26,6 @@ pub const SILIMA_BUILD_VER: &str = env!("CARGO_PKG_VERSION");
 const CAPACITY      : usize     = 32;
 
 pub async fn initial_Startup() 
-// -> Result<Config, Box<dyn std::error::Error>>
 {
     let sdToken = CancellationToken::new();
     let wsToken = sdToken.clone();
@@ -61,6 +60,7 @@ pub async fn initial_Startup()
             .with_graceful_shutdown(wsToken.cancelled_owned())
             .await;
 }
+// -> Result<Config, Box<dyn std::error::Error>>
 
 async fn websocketHandler<FN, FUT>(
     ws: WebSocketUpgrade, 
@@ -110,14 +110,15 @@ pub async fn handleClient(
                     };
                     if recvJson["type"] != "config-set" { continue; }
                     
-                    let mut setConfig: Config = match readYaml() {
-                        Ok(cfg) => { cfg }
-                        _ => {
-                            // alert client, generate new config, etc.
-                            // TODO
-                            continue;
-                        }
-                    };
+                    let mut setConfig: Config = readYaml().await.unwrap();
+                    // let mut setConfig: Config = match readYaml() {
+                    //     Ok(cfg) => { cfg }
+                    //     _ => {
+                    //         // alert client, generate new config, etc.
+                    //         // TODO
+                    //         continue;
+                    //     }
+                    // };
                     setConfig.administration.name   = recvJson["room-name"].to_string();
                     setConfig.paths.saves           = recvJson["save-location"].to_string();
                     setConfig.administration.password 

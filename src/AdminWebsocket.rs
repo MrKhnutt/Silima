@@ -59,7 +59,7 @@ pub async fn handleClient(
                                     Some(x) => { x }
                                 };
                             // we should've verified config earlier, so we just grab it
-                            let storedHash = ConfigYaml::readYaml().unwrap().administration.password;
+                            let storedHash = ConfigYaml::readYaml().await.unwrap().administration.password;
                             
                             if Networking::verifyPassword(sha, &storedHash) {
                                 verified = true;

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Value as yamlValue};
 
+use crate::{Initial, SilError::{SilError, ErrorCode}};
+
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct AdminOptions {
@@ -53,45 +55,160 @@ pub struct Config {
 }
 
 const CONFIG_PATH: &str = "./config.yaml";
+const DEFAULT_CONFIG: &str = include_str!("../scripts/config.default.yaml");
 
-pub fn readYaml() -> Result<Config, Box<dyn std::error::Error>> {
-    let configText = std::fs::read_to_string(CONFIG_PATH)
-        .map_err(|e| {
-            let msg = format!("YAML find error: {e}");
-            msg
-        })?;
+fn remakeYaml() -> Result<(), std::io::Error> {
+    match std::fs::write(CONFIG_PATH, DEFAULT_CONFIG) {
+        Ok(_) => { return Ok(()); }
+        Err(e) => { return Err(e); }
+    };
+}
+fn corruptedYaml() -> Result<(), std::io::Error> {
+    let _ = std::fs::rename(
+        CONFIG_PATH,
+        "./config.yaml.broken"
+    );
+
+    match std::fs::write(CONFIG_PATH, DEFAULT_CONFIG) {
+        Ok(_) => { return Ok(()); }
+        Err(e) => { return Err(e); }
+    };
+}
+pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
+    match e.code as u16 {
+        500 => {
+            // log new generation
+            match remakeYaml() {
+                Ok(_) => {return Ok(())}
+                Err(e) => { return Err(SilError{
+                    code: ErrorCode::YAMLNoGenerate,
+                    description: "Unable to generate config",
+                    source: Some(Box::new(e)),
+                })}
+            }
+        }
+        501..=503 => {
+            match corruptedYaml() {
+                //todo log rename/generation
+                Ok(_) => {return Ok(())}
+                Err(e) => { return Err(SilError{
+                    code: ErrorCode::YAMLNoRename,
+                    description: "Unable to generate config",
+                    source: Some(Box::new(e)),
+                })}
+            }
+        }
+        520..=521 => {
+            match corruptedYaml() {
+                //todo log rename/generation
+                Ok(_) => {return Ok(())}
+                Err(e) => { return Err(SilError{
+                    code: ErrorCode::YAMLNoRename,
+                    description: "Unable to generate config",
+                    source: Some(Box::new(e)),
+                })}
+            }
+        }
+        _ => {
+            return Err(SilError { 
+                code: ErrorCode::InvalidOperation, 
+                description: "Unknown error code sent to YamlCodeReader", 
+                source: None 
+            })}
+    }
+}
+fn YamlReader () -> Result<Config, SilError> {
+        let configText =  match std::fs::read_to_string(CONFIG_PATH) {
+            Ok(result) => { result }
+            Err(e) => { 
+                return Err(SilError { 
+                    code: ErrorCode::YAMLFind, 
+                    description: "YAML find error", 
+                    source: Some(Box::new(e)),
+                })
+            }
+        };
 
     let mut yamlValue: yaml_serde::Value =
-        yaml_serde::from_str(&configText)
-            .map_err(|e| {
-                let msg = format!("YAML parse error: {e}");
-                msg
-            })?;
+        match yaml_serde::from_str(&configText) {
+            Ok(result) => { result }
+            Err(e) => { 
+                return Err(SilError {  
+                    code: ErrorCode::YAMLParse, 
+                    description: "YAML parse error", 
+                    source: Some(Box::new(e)),
+                })
+            }
+        };
 
-    yamlValue.apply_merge()
-        .map_err(|e| {
-            let msg = format!("YAML merge error: {e}");
-                msg
-        })?;
-
+    let _ = match yamlValue.apply_merge() {
+        Ok(result) => { result }
+            Err(e) => { 
+                return Err(SilError {  
+                    code: ErrorCode::YAMLMerge, 
+                    description: "YAML merge error", 
+                    source: Some(Box::new(e)),
+                })
+            }
+    };
     let yamlConfig: Config =
-        yaml_serde::from_value(yamlValue)
-            .map_err(|e| {
-                let msg = format!("YAML config error: {e}");
-                msg
-            })?;
+        match yaml_serde::from_value(yamlValue) {
+        Ok(result) => { result }
+            Err(e) => { 
+                return Err(SilError {  
+                    code: ErrorCode::YAMLConfig, 
+                    description: "YAML config error", 
+                    source: Some(Box::new(e)),
+                })
+            }
+    };
     Ok(yamlConfig)
 }
-pub fn writeYaml(config: &Config) -> Result<(), String> {
-    let yamlText = yaml_serde::to_string(config)
-        .map_err(|e| {
-            format!("YAML serialization error: {e}")
-        })?;
 
-    std::fs::write(CONFIG_PATH, yamlText)
-        .map_err(|e| {
-            format!("YAML write error: {e}")
-        })?;
+pub async fn readYaml() -> Result<Config, SilError> {
+    let mut cfg: Config;
+    loop {
+        match YamlReader() {
+            Ok(config) => { cfg = config; break; }
+            Err(e) => {
+                return Err(e)
+            }
+        }
+    }
+    if (
+        cfg.administration.name.is_empty()       ||
+        cfg.administration.password.is_empty()   ||
+        cfg.paths.saves.is_empty()
+    ) {
+        return Err( SilError {
+            code: ErrorCode::CredentialsIncomplete,
+            description: "Initial Credentials not set",
+            source: None,
+        })
+    }
+    Ok(cfg)
+}
+pub fn writeYaml(config: &Config) -> Result<(), SilError> {
+    let yamlText = match yaml_serde::to_string(config) {
+        Ok(result) => { result }
+        Err(e) => { 
+            return Err(SilError {  
+                code: ErrorCode::YAMLSerialize, 
+                description: "YAML serialization error", 
+                source: Some(Box::new(e)),
+            })
+        }
+    };
+    let _ = match std::fs::write(CONFIG_PATH, yamlText) {
+        Ok(result) => { result }
+        Err(e) => { 
+            return Err(SilError {  
+                code: ErrorCode::YAMLWrite, 
+                description: "YAML Write error", 
+                source: Some(Box::new(e)),
+            })
+        }
+    };
 
     Ok(())
 }

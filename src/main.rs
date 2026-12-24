@@ -26,6 +26,7 @@ mod AdminWebsocket;
 mod Events;
 mod ConfigYaml;
 mod Initial;
+mod SilError;
 
 use crate::{ConfigYaml::{Config, readYaml}, Events::{Input, SilEvent}};
 
@@ -62,20 +63,35 @@ async fn main() {
 
     // first time setup
     let mut config: Config;
-    match readYaml() {
-        Ok(config) => {
-            if (
-                config.administration.name.is_empty()       ||
-                config.administration.password.is_empty()   ||
-                config.paths.saves.is_empty()
-            ) {
-                println!("Config not setup");
-                Initial::initial_Startup().await;
+    // loop {
+    //     match readYaml() {
+    //         Ok(config) => {
+    //             if (
+    //                 config.administration.name.is_empty()       ||
+    //                 config.administration.password.is_empty()   ||
+    //                 config.paths.saves.is_empty()
+    //             ) {
+    //                 Initial::initial_Startup().await;
+    //             } else {
+    //                 break;
+    //             }
+    //         }
+    //         Err(e) => {
+    //             ConfigYaml::remakeYaml();
+    //             println!("{e}");
+    //         }
+    //     }
+    // }
+    let _ = readYaml().await;
+    loop {
+        match readYaml().await {
+            Ok(config) => { break; }
+            Err(e) => {
+                //todo log error
+                //todo limit tries
+                let _ = ConfigYaml::yamlCodeReader(e);
+                Initial::initial_Startup();
             }
-        }
-        Err(e) => {
-            // TODO remake file and also startup
-            println!("{e}");
         }
     }
 
@@ -137,7 +153,7 @@ async fn main() {
         
     println!("{}", format!("Listening on ws://{clientAddr}:{clientPort}/ws"));
 
-    //retroarch network controller
+    //retroarch network controllerreadYaml
     let raAddr = "127.0.0.1";
     let raPort = "55400";
     println!("{}", format!("Talking on {raAddr}:0"));
