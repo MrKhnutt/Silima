@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Value as yamlValue};
 
-// TODO clean this up
-use crate::{Initial, error::{SilError, ErrorCode}};
+use super::error::{SilError, ErrorCode};
+use crate::networking::setup;
 
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
@@ -58,7 +58,7 @@ pub struct Config {
 const CONFIG_PATH: &str = "./config.yaml";
 const DEFAULT_CONFIG: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "default-files/config.default.yaml"
+    "/default-files/config.default.yaml"
 ));
 
 fn remakeYaml() -> Result<(), std::io::Error> {
