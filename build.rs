@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs, 
     io::Read,
+    path::Path,
 };
 
 enum Extensions {
@@ -31,17 +32,48 @@ struct ManifestOptions {
     }
 }
 
+fn collectFiles(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<String>,
+) -> std::io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let fileType = entry.file_type()?;
+
+        if fileType.is_dir() {
+            collectFiles(root, &path, files)?;
+        } else if fileType.is_file() {
+            files.push(
+                path.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            );
+        }
+    }
+
+    Ok(())
+}
+
 fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io::Error>{
     const KB        : usize    = 8192;
     let hashHex     : String;
 
     // collect all files
-    let mut fileNames = std::fs::read_dir(dir)
-        .expect("failed to find directory")
-        .filter_map(Result::ok)
-        .filter_map(|entry| 
-                entry.file_name().into_string().ok())
-        .collect::<Vec<String>>();
+    // let mut fileNames = std::fs::read_dir(dir)
+    //     .expect("failed to find directory")
+    //     .filter_map(Result::ok)
+    //     .filter_map(|entry| 
+    //             entry.file_name().into_string().ok())
+    //     .collect::<Vec<String>>();
+
+    // collect all files recursively
+    let mut fileNames: Vec<String> = Vec::new();
+    let root = Path::new(dir);
+
+    collectFiles(root, root, &mut fileNames)?;
 
     // filter out unwanted files
     match config.filter {
