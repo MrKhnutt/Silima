@@ -56,7 +56,10 @@ pub struct Config {
 }
 
 const CONFIG_PATH: &str = "./config.yaml";
-const DEFAULT_CONFIG: &str = include_str!("./config.default.yaml");
+const DEFAULT_CONFIG: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "default-files/config.default.yaml"
+));
 
 fn remakeYaml() -> Result<(), std::io::Error> {
     match std::fs::write(CONFIG_PATH, DEFAULT_CONFIG) {
