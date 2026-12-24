@@ -18,7 +18,6 @@ use tower_http::services::ServeDir;
 
 use std::sync::atomic::AtomicU16;
 
-mod networking;
 mod emulation;
 mod gameplay;
 mod networking;
@@ -96,7 +95,7 @@ async fn main() {
                 //todo log error
                 //todo limit tries
                 let _ = config::yamlCodeReader(e);
-                Initial::initial_Startup();
+                setup::initial_Startup();
             }
         }
     }
@@ -120,7 +119,7 @@ async fn main() {
                             wsu,
                             clTx,
                             clSd,
-                            student::handleClient
+                            students::handleClient
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))

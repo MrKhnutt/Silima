@@ -17,7 +17,13 @@ use tower_http::services::ServeDir;
 
 use std::sync::atomic::AtomicU16;
 
-use crate::{config::{Config, readYaml, writeYaml}, events, JsonHandlers, Networking};
+use super::protocol;
+
+use crate::{
+    config::{Config, readYaml, writeYaml},
+    core::events,
+    networking,
+};
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");
@@ -122,7 +128,7 @@ pub async fn handleClient(
                     setConfig.administration.name   = recvJson["room-name"].to_string();
                     setConfig.paths.saves           = recvJson["save-location"].to_string();
                     setConfig.administration.password 
-                        = Networking::hashPassword(
+                        = networking::hashPassword(
                             &recvJson["password"]
                                 .as_str()
                                 .unwrap_or("")

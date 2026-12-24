@@ -15,9 +15,10 @@ use super::verifyPassword;
 use crate::{
     core::config,
     core::events::{
-        AdminAction::GamemodeChange,
+        AdminAction::{self, GamemodeChange},
         MessageType,
         SilEvent,
+        Gamemode,
     },
     networking::{self, hashPassword},
 };
@@ -124,21 +125,21 @@ pub async fn handleClient(
                             match jsonMsg.get("value").and_then(|v| v.as_u64()) {
                                 Some(0) => {
                                     bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(crate::events::Gamemode::Anarchy)));
+                                        GamemodeChange(Gamemode::Anarchy)));
                                     bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                         "Setting gamemode to Anarchy"
                                     .to_string())));
                                 }
                                 Some(1) => {
                                     bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(crate::events::Gamemode::Democracy)));
+                                        GamemodeChange(Gamemode::Democracy)));
                                         bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                             "Setting gamemode to Democracy"
                                         .to_string())));
                                 }
                                 Some(2) => {
                                     bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(crate::events::Gamemode::Paused)));
+                                        GamemodeChange(Gamemode::Paused)));
                                     bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                         "Toggling Pause State"
                                     .to_string())));
@@ -158,7 +159,7 @@ pub async fn handleClient(
                         Some("set-voting-period") => {
                             let period = jsonMsg.get("value").and_then(|v| v.as_u64()).unwrap() as usize;
                             bcTx.send(SilEvent::AdminMessage(
-                                crate::events::AdminAction::VotePeriod(period))
+                                AdminAction::VotePeriod(period))
                             );
                         },
                         Some(unknown) => {

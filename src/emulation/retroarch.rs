@@ -13,10 +13,20 @@ use rand::{
         seq::SliceRandom,
         // thread_rng,
 };
+
 use crate::{
-    config::GamemodeDefaults, events::{
-        AdminAction::{self, GamemodeChange}, Gamemode, Input, MessageType, ServerError, SilEvent
-    }, protocol,
+    core::{
+        config::GamemodeDefaults, 
+        events::{
+            AdminAction::{self, GamemodeChange},
+            Gamemode,
+            Input,
+            MessageType,
+            ServerError,
+            SilEvent,
+        },
+    },
+    networking::protocol,
 };
 
 #[derive(serde::Deserialize, Clone)]

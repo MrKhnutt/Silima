@@ -20,7 +20,7 @@ use argon2::{
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 
-use crate::events::{SilEvent, MessageType};
+use crate::core::events::{SilEvent, MessageType};
 // use serde_json::{Value};
 
 /// A simple function that takes in a handler in the style of ```AdminWebsocket::handleClient``` as 
