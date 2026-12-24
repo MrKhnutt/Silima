@@ -17,7 +17,7 @@ use tower_http::services::ServeDir;
 
 use std::sync::atomic::AtomicU16;
 
-use crate::{ConfigYaml::{Config, readYaml, writeYaml}, Events, JsonHandlers, Networking};
+use crate::{config::{Config, readYaml, writeYaml}, events, JsonHandlers, Networking};
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");

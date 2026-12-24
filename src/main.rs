@@ -18,21 +18,13 @@ use tower_http::services::ServeDir;
 
 use std::sync::atomic::AtomicU16;
 
-mod StudentWebsocket;
-mod RetroArchHandler;
-mod JsonHandlers;
-mod Networking;
-mod AdminWebsocket;
-mod Events;
-mod ConfigYaml;
-mod Initial;
-mod SilError;
-
+mod networking;
 mod emulation;
 mod gameplay;
 mod networking;
+mod core;
 
-use crate::{ConfigYaml::{Config, readYaml}, Events::{Input, SilEvent}};
+use crate::{config::{Config, readYaml}, events::{Input, SilEvent}};
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");
@@ -93,7 +85,7 @@ async fn main() {
             Err(e) => {
                 //todo log error
                 //todo limit tries
-                let _ = ConfigYaml::yamlCodeReader(e);
+                let _ = config::yamlCodeReader(e);
                 Initial::initial_Startup();
             }
         }
@@ -114,11 +106,11 @@ async fn main() {
                 "/ws", 
                 any(
                     move |wsu: WebSocketUpgrade| {
-                        Networking::websocketHandler(
+                        networking::websocketHandler(
                             wsu,
                             clTx,
                             clSd,
-                            StudentWebsocket::handleClient
+                            student::handleClient
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
@@ -131,11 +123,11 @@ async fn main() {
                 "/ws", 
                 any(
                     move |wsu: WebSocketUpgrade| {
-                        Networking::websocketHandler(
+                        networking::websocketHandler(
                             wsu,
                             adTx,
                             adSd,
-                            AdminWebsocket::handleClient
+                            admin::handleClient
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
@@ -164,7 +156,7 @@ async fn main() {
 
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     let raControllerParser = tokio::spawn(async move {
-        RetroArchHandler::handleRa(
+        retroarch::handleRa(
             raAddr.to_string(), 
             format!("{raAddr}:{raPort}"), 
             raTx,
@@ -173,7 +165,7 @@ async fn main() {
     });
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     let adminCommandParser = tokio::spawn(async move {
-        AdminWebsocket::adminMessageParser(
+        admin::adminMessageParser(
             raTx,
             raSd
         ).await

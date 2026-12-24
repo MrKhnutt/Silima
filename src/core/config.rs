@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Value as yamlValue};
 
-use crate::{Initial, SilError::{SilError, ErrorCode}};
+use crate::{Initial, error::{SilError, ErrorCode}};
 
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
