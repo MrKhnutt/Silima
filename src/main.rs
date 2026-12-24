@@ -28,6 +28,10 @@ mod ConfigYaml;
 mod Initial;
 mod SilError;
 
+mod emulation;
+mod gameplay;
+mod networking;
+
 use crate::{ConfigYaml::{Config, readYaml}, Events::{Input, SilEvent}};
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
