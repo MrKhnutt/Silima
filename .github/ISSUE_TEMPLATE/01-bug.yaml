@@ -1,0 +1,51 @@
+name: Bug report
+description: Report something in Silima that is not working as expected.
+title: '[Bug]: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Do not include user's and/or client's personally identifiable information. For suspected security vulnerabilities, follow SECURITY.md instead of opening a public issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Silima...
+        2. ...
+      description: If you cannot reproduce the problem, describe what you were doing when it occurred.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Student controller
+        - Administration interface
+        - Voting or input processing
+        - Networking or connection
+        - RetroArch integration
+        - Installation or configuration
+        - Other or unsure
+  - type: input
+    id: version
+    attributes:
+      label: Silima version
+      placeholder: Release number or commit, if known
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include relevant host operating system, client device, browser, and RetroArch version, if known.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Additional information
+      description: Optional error messages, screenshots, or logs.
