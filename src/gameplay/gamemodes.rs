@@ -1,30 +1,29 @@
 //! # Gamemodes
 //!
-//! - **Anarchy:** Inputs are processed as they are received,
-//!   without vote aggregation.
+//! - **Anarchy**: Inputs are executed immediately without vote aggregation.
+//! 
+//! - **Democracy**: The input receiving the most votes is selected.
+//! 
+//! - **Hegemony**: Inputs are randomly selected, weighted by the square of their vote count.
+//! 
+//! - **Heterodoxy**: The input receiving the fewest nonzero votes is selected.
+//! 
+//! - **Isocracy**: Individual voting power doubles following a loss and is
+//!   divided by three following a win, with a minimum weight of one.
+//!   The input with the greatest cumulative weight is selected.
+//! 
+//! - **Meritocracy**: Players earn input opportunities by completing typing
+//!   exercises meeting specified speed and accuracy requirements.
+//! 
+//! - **Paused**: All gameplay inputs are ignored.
+//! 
+//! - **Polyarchy**: Inputs are randomly selected, weighted inversely
+//!   proportional to their nonzero vote count.
+//! 
+//! - **Sortition**: Inputs are randomly selected, weighted proportionally
+//!   to their vote count.
 //!
-//! - **Democracy:** The input receiving the most votes wins.
-//!
-//! - **Sortition:** A random vote is selected, giving each input
-//!   a probability proportional to its vote count.
-//!
-//! - **Hegemony:** Inputs are randomly selected with weights
-//!   proportional to the square of their vote counts.
-//!
-//! - **Heterodoxy:** The input receiving the fewest nonzero
-//!   votes wins.
-//!
-//! - **Polyarchy:** Inputs are randomly selected with weights
-//!   inversely proportional to their nonzero vote counts.
-//!
-//! - **Isocracy:** Votes are weighted by each voter's previous
-//!   success. Unsuccessful voters have their weight doubled,
-//!   while successful voters have their weight divided by
-//!   three, to a minimum of one. The highest weighted total wins.
-//!
-//! - **Meritocracy:** Students earn input opportunities by
-//!   completing typing exercises that meet speed and accuracy
-//!   requirements.
+//! Ties in deterministic voting systems are resolved randomly.
 
 pub mod anarchy;
 pub mod hegemony;
@@ -34,6 +33,7 @@ pub mod sortition;
 pub mod democracy;
 pub mod isocracy;
 pub mod meritocracy;
+pub mod paused;
 
 use std::{collections::HashMap, hash::Hash, time::Duration};
 
@@ -48,56 +48,40 @@ pub(super) struct Config {
     #[serde(rename = "gamemode-defaults")]
     gamemodeDefaults: GamemodeDefaults
 }
+pub(super) struct Voter {
+    uid     : u16,
+    vote    : i32,
+    power   : u32,
+}
 pub(super) struct Gamestate {
-    address     : String,                       // broadcast address
-    config      : Config,                       // init state
-    state       : Gamemode,                     // curr game state
+    address     : String,                           // broadcast address
+    config      : Config,                           // init state
+    state       : Gamemode,                         // curr game state
 
-    bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
-    bcRx        : broadcast::Receiver<SilEvent>,//
-    waRx        : watch::Receiver<Gamemode>,    // watch channel
+    pub bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
+    pub bcRx        : broadcast::Receiver<SilEvent>,//
+    pub waRx        : watch::Receiver<Gamemode>,    // watch channel
 
-    pub sdToken     : CancellationToken,        // application token
-    pub gmToken     : CancellationToken,        // gamestate token
+    pub sdToken     : CancellationToken,            // application token
+    pub gmToken     : CancellationToken,            // gamestate token
 
-    interval    : time::Interval,               // voting period
-    voteMap     : HashMap<u16, i32>,            // hashmap of all votes
+    pub interval    : time::Interval,               // voting period
+    pub voteMap     : HashMap<u16, Voter>,          // hashmap of all votes
     
-    pendingVote : i32,                          // I don't remember
+    votingPower     : usize,
+    pendingVote     : i32,                          // I don't remember
 }
 
 impl Gamestate {
     pub fn new(
         udpAddress  : String,
         bcTx        : broadcast::Sender<SilEvent>,
-        waRx        : watch::Receiver<Gamemode>,
+        mut waRx    : watch::Receiver<Gamemode>,
         sdToken     : CancellationToken,
         config      : Config,
     ) -> Self {
-        let mut state = config.gamemodeDefaults.initial_state.into();
-        let interval = time::interval(
-            Duration::from_millis( match state {
-                Gamemode::Democracy => 
-                    { config.gamemodeDefaults.democracy_defaults.voting_period }
-                Gamemode::Anarchy => 
-                    { config.gamemodeDefaults.anarchy_defaults.voting_period }
-                Gamemode::Paused => 
-                    { 0 } // paused
-                Gamemode::Sortition => 
-                    { config.gamemodeDefaults.sortition_defaults.voting_period }
-                Gamemode::Hegemony =>
-                    { config.gamemodeDefaults.hegemony_defaults.voting_period }
-                Gamemode::Heterodoxy =>
-                    { config.gamemodeDefaults.heterodoxy_defaults.voting_period }
-                Gamemode::Polyarchy =>
-                    { config.gamemodeDefaults.polyarchy_defaults.voting_period }
-                // unknown value, log error, reset to paused
-                _ => { 
-                    state = Gamemode::Paused;
-                    0
-                }
-            })
-        );
+        let mut state = *waRx.borrow_and_update();
+        let interval = Self::calculateInterval(&config, state);
 
         let mut instance = Self {
             address     : udpAddress,
@@ -105,7 +89,7 @@ impl Gamestate {
 
             bcTx        : bcTx.clone(),
             bcRx        : bcTx.subscribe(),
-            waRx        : waRx.clone(),
+            waRx,
 
             sdToken     : sdToken.clone(),
             gmToken     : sdToken.child_token(),
@@ -116,9 +100,71 @@ impl Gamestate {
             pendingVote : -1,
 
             interval    : interval,
+
+            votingPower : 1,    // TODO
         };
 
         instance
     }
     // pub fn set_state()
+    pub async fn selfGovern (&mut self) {
+        while !self.sdToken.is_cancelled() {
+            if self.waRx.has_changed().is_err() { break; }  // something has gone horribly wrong
+
+            self.state = *self.waRx.borrow_and_update();
+
+            self.selfGovernance().await;
+        }
+
+        self.gmToken.cancel();
+    }
+    async fn selfGovernance(&mut self) {
+        if self.sdToken.is_cancelled() { return; }
+
+        self.gmToken.cancel();
+        self.gmToken = self.sdToken.child_token();
+
+        self.interval = Self::calculateInterval(&self.config, self.state);
+
+        // log state change TODO
+        
+        match self.state {
+            Gamemode::Anarchy       => anarchy::governance(self).await,
+            Gamemode::Democracy     => democracy::governance(self).await,
+            Gamemode::Hegemony      => hegemony::governance(self).await,
+            Gamemode::Heterodoxy    => heterodoxy::governance(self).await,
+            Gamemode::Isocracy      => isocracy::governance(self).await,
+            Gamemode::Meritocracy   => meritocracy::governance(self).await,
+            Gamemode::Polyarchy     => polyarchy::governance(self).await,
+            Gamemode::Sortition     => sortition::governance(self).await,
+
+            Gamemode::Paused        => paused::governance(self).await,
+        }
+    }
+    fn calculateInterval(config: &Config, mode: Gamemode) -> Interval {
+        time::interval(
+            Duration::from_millis( match mode {
+                Gamemode::Anarchy => 
+                    { config.gamemodeDefaults.anarchy_defaults.voting_period }
+                Gamemode::Democracy => 
+                    { config.gamemodeDefaults.democracy_defaults.voting_period }
+                Gamemode::Hegemony =>
+                    { config.gamemodeDefaults.hegemony_defaults.voting_period }
+                Gamemode::Heterodoxy =>
+                    { config.gamemodeDefaults.heterodoxy_defaults.voting_period }
+                Gamemode::Isocracy =>
+                    { config.gamemodeDefaults.isocracy_defaults.voting_period }
+                Gamemode::Meritocracy =>
+                    { config.gamemodeDefaults.meritocracy_defaults.voting_period }
+                Gamemode::Polyarchy =>
+                    { config.gamemodeDefaults.polyarchy_defaults.voting_period }
+                Gamemode::Sortition => 
+                    { config.gamemodeDefaults.sortition_defaults.voting_period }
+                
+                Gamemode::Paused => 
+                    { 1 } // paused
+            })
+        )
+    }
+
 }
