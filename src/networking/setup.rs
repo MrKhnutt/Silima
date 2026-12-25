@@ -51,11 +51,11 @@ pub async fn initial_Startup()
             .nest_service("/frontend", ServeDir::new("frontend"))
             .fallback_service(ServeDir::new("static/first-time-setup"));
 
-    let ft_listener = TcpListener::bind(format!("127.0.0.1:42699"))
+    let ft_listener = TcpListener::bind("127.0.0.1:42699")
         .await
         .unwrap();
 
-    if let Err(error) = webbrowser::open(&format!("http://127.0.0.1:42699")) {
+    if let Err(error) = webbrowser::open("http://127.0.0.1:42699") {
         eprintln!("Could not open startup page: {error}");
     };
 
@@ -129,10 +129,9 @@ pub async fn handleClient(
                         = recvJson["save-location"].as_str().unwrap().to_owned();
                     setConfig.administration.password 
                         = networking::hashPassword(
-                            &recvJson["password"]
+                            recvJson["password"]
                                 .as_str()
                                 .unwrap_or("")
-                                .to_string()
                             ).unwrap();
 
                     if let Err(e) = writeYaml(&setConfig) {

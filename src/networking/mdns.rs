@@ -21,11 +21,8 @@ pub fn mdnsService(instance_name: &str, port: u16) -> ServiceDaemon {
         loop {
             tokio::select!{
                 Ok(event) = receiver.recv_async() => {
-                    match event {
-                        mdns_sd::DaemonEvent::Error(error) => {
-                            eprintln!("Daemon error: {error}");
-                        }
-                        _ => {}
+                    if let mdns_sd::DaemonEvent::Error(error) = event {
+                        eprintln!("Daemon error: {error}");
                     }
                 }
                 // TODO sd.token

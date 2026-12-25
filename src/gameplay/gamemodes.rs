@@ -69,9 +69,9 @@ impl Gamestate {
             })
         );
 
-        let mut instance = Self {
+        Self {
             address     : udpAddress,
-            state       : state,
+            state,
 
             bcTx        : bcTx.clone(),
             bcRx        : bcTx.subscribe(),
@@ -80,15 +80,13 @@ impl Gamestate {
             sdToken     : sdToken.clone(),
             gmToken     : sdToken.child_token(),
 
-            config      : config,
+            config,
 
             voteMap     : HashMap::new(),
             pendingVote : -1,
 
-            interval    : interval,
-        };
-
-        instance
+            interval,
+        }
     }
     // pub fn set_state()
 }

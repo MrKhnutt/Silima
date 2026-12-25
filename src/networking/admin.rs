@@ -264,13 +264,8 @@ pub async fn adminMessageParser(
 
     loop { tokio::select! {
         Ok(result) = bcRx.recv() => {
-            match result {
-                SilEvent::ShutdownSignal(_)             => {
-                    token.cancel();
-                    break;
-                }
-                _ => {}
-            }
+            if let SilEvent::ShutdownSignal(_) = result
+                { token.cancel(); break; }
         }
         _ = token.cancelled() => {
             break;
