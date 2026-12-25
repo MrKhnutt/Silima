@@ -1,3 +1,31 @@
+//! # Gamemodes
+//!
+//! - **Anarchy:** Inputs are processed as they are received,
+//!   without vote aggregation.
+//!
+//! - **Democracy:** The input receiving the most votes wins.
+//!
+//! - **Sortition:** A random vote is selected, giving each input
+//!   a probability proportional to its vote count.
+//!
+//! - **Hegemony:** Inputs are randomly selected with weights
+//!   proportional to the square of their vote counts.
+//!
+//! - **Heterodoxy:** The input receiving the fewest nonzero
+//!   votes wins.
+//!
+//! - **Polyarchy:** Inputs are randomly selected with weights
+//!   inversely proportional to their nonzero vote counts.
+//!
+//! - **Isocracy:** Votes are weighted by each voter's previous
+//!   success. Unsuccessful voters have their weight doubled,
+//!   while successful voters have their weight divided by
+//!   three, to a minimum of one. The highest weighted total wins.
+//!
+//! - **Meritocracy:** Students earn input opportunities by
+//!   completing typing exercises that meet speed and accuracy
+//!   requirements.
+
 pub mod anarchy;
 pub mod hegemony;
 pub mod heterodoxy;
