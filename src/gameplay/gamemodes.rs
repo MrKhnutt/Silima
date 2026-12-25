@@ -42,6 +42,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::core::{config::{self, GamemodeDefaults}, events::{Gamemode, SilEvent}};
 
+use u32 as powerType;
+
 #[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Config {
@@ -51,7 +53,17 @@ pub(super) struct Config {
 pub(super) struct Voter {
     uid     : u16,
     vote    : i32,
-    power   : u32,
+    power   : powerType,
+}
+#[derive(Copy, Clone, Debug)]
+pub(super) struct Vote {
+    input   : i32,
+    power   : powerType,
+}
+impl Vote {
+    pub fn new_user()  -> Self { Self { input: -1, power: 1 } }
+    pub fn null_vote() -> Self { Self { input: -1, power: 1 } }
+    pub fn new(input: i32, power: powerType) -> Self { Self { input, power } }
 }
 pub(super) struct Gamestate {
     address     : String,                           // broadcast address
@@ -66,7 +78,8 @@ pub(super) struct Gamestate {
     pub gmToken     : CancellationToken,            // gamestate token
 
     pub interval    : time::Interval,               // voting period
-    pub voteMap     : HashMap<u16, Voter>,          // hashmap of all votes
+    pub voteMap     : HashMap<u16, Vote>,           // hashmap of all votes
+    pub clientMap   : HashMap<u16, Voter>,
     
     votingPower     : usize,
     pendingVote     : i32,                          // I don't remember
@@ -97,6 +110,7 @@ impl Gamestate {
             config      : config,
 
             voteMap     : HashMap::new(),
+            clientMap   : HashMap::new(),
             pendingVote : -1,
 
             interval    : interval,
