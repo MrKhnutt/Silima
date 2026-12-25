@@ -4,6 +4,8 @@ pub mod heterodoxy;
 pub mod polyarchy;
 pub mod sortition;
 pub mod democracy;
+pub mod isocracy;
+pub mod meritocracy;
 
 use std::{collections::HashMap, hash::Hash, time::Duration};
 
