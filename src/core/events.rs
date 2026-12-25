@@ -69,6 +69,10 @@ impl From<usize> for Gamemode {
                 {Self::Heterodoxy}
             x if x == Self::Polyarchy as usize => 
                 {Self::Polyarchy}
+            x if x == Self::Isocracy as usize => 
+                {Self::Isocracy}
+            x if x == Self::Meritocracy as usize => 
+                {Self::Meritocracy}
             // defaults to paused if incorrect
             // TODO log error?
             _ =>
@@ -78,26 +82,7 @@ impl From<usize> for Gamemode {
 }
 impl From<u16> for Gamemode {
     fn from(num: u16) -> Self {
-        match num  {
-            x if x == Self::Democracy as u16 => 
-                {Self::Democracy}
-            x if x == Self::Anarchy as u16 => 
-                {Self::Anarchy}
-            x if x == Self::Paused as u16 => 
-                {Self::Paused}
-            x if x == Self::Sortition as u16 => 
-                {Self::Sortition}
-            x if x == Self::Hegemony as u16 => 
-                {Self::Hegemony}
-            x if x == Self::Heterodoxy as u16 => 
-                {Self::Heterodoxy}
-            x if x == Self::Polyarchy as u16 => 
-                {Self::Polyarchy}
-            // defaults to paused if incorrect
-            // TODO log error?
-            _ =>
-                {Self::Paused}
-        }
+        Self::from(num as usize)
     }
 }
 
