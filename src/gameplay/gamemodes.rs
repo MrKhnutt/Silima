@@ -14,7 +14,7 @@ use crate::core::{config::{self, GamemodeDefaults}, events::{Gamemode, SilEvent}
 
 #[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "kebab-case")]
-struct Config {
+pub(super) struct Config {
     #[serde(rename = "gamemode-defaults")]
     gamemodeDefaults: GamemodeDefaults
 }
