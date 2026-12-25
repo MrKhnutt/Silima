@@ -91,8 +91,8 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
             match remakeYaml() {
                 Ok(_) => {return Ok(())}
                 Err(e) => { return Err(SilError{
-                    code: ErrorCode::YAMLNoGenerate,
-                    description: "Unable to generate config",
+                    code: ErrorCode::YAMLNoGenerate.into(),
+                    description: "Unable to generate config".into(),
                     source: Some(Box::new(e)),
                 })}
             }
@@ -102,8 +102,8 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
                 //todo log rename/generation
                 Ok(_) => {return Ok(())}
                 Err(e) => { return Err(SilError{
-                    code: ErrorCode::YAMLNoRename,
-                    description: "Unable to generate config",
+                    code: ErrorCode::YAMLNoRename.into(),
+                    description: "Unable to generate config".into(),
                     source: Some(Box::new(e)),
                 })}
             }
@@ -113,16 +113,16 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
                 //todo log rename/generation
                 Ok(_) => {return Ok(())}
                 Err(e) => { return Err(SilError{
-                    code: ErrorCode::YAMLNoRename,
-                    description: "Unable to generate config",
+                    code: ErrorCode::YAMLNoRename.into(),
+                    description: "Unable to generate config".into(),
                     source: Some(Box::new(e)),
                 })}
             }
         }
         _ => {
             return Err(SilError { 
-                code: ErrorCode::InvalidOperation, 
-                description: "Unknown error code sent to YamlCodeReader", 
+                code: ErrorCode::InvalidOperation.into(), 
+                description: "Unknown error code sent to YamlCodeReader".into(), 
                 source: None 
             })}
     }
@@ -132,8 +132,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
             Ok(result) => { result }
             Err(e) => { 
                 return Err(SilError { 
-                    code: ErrorCode::YAMLFind, 
-                    description: "YAML find error", 
+                    code: ErrorCode::YAMLFind.into(), 
+                    description: "YAML find error".into(), 
                     source: Some(Box::new(e)),
                 })
             }
@@ -144,8 +144,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
             Ok(result) => { result }
             Err(e) => { 
                 return Err(SilError {  
-                    code: ErrorCode::YAMLParse, 
-                    description: "YAML parse error", 
+                    code: ErrorCode::YAMLParse.into(), 
+                    description: "YAML parse error".into(), 
                     source: Some(Box::new(e)),
                 })
             }
@@ -155,8 +155,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
         Ok(result) => { result }
             Err(e) => { 
                 return Err(SilError {  
-                    code: ErrorCode::YAMLMerge, 
-                    description: "YAML merge error", 
+                    code: ErrorCode::YAMLMerge.into(), 
+                    description: "YAML merge error".into(), 
                     source: Some(Box::new(e)),
                 })
             }
@@ -166,8 +166,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
         Ok(result) => { result }
             Err(e) => { 
                 return Err(SilError {  
-                    code: ErrorCode::YAMLConfig, 
-                    description: "YAML config error", 
+                    code: ErrorCode::YAMLConfig.into(), 
+                    description: "YAML config error".into(), 
                     source: Some(Box::new(e)),
                 })
             }
@@ -191,8 +191,8 @@ pub async fn readYaml() -> Result<Config, SilError> {
         cfg.paths.saves.is_empty()
     ) {
         return Err( SilError {
-            code: ErrorCode::CredentialsIncomplete,
-            description: "Initial Credentials not set",
+            code: ErrorCode::CredentialsIncomplete.into(),
+            description: "Initial Credentials not set".into(),
             source: None,
         })
     }
@@ -203,8 +203,8 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
         Ok(result) => { result }
         Err(e) => { 
             return Err(SilError {  
-                code: ErrorCode::YAMLSerialize, 
-                description: "YAML serialization error", 
+                code: ErrorCode::YAMLSerialize.into(), 
+                description: "YAML serialization error".into(), 
                 source: Some(Box::new(e)),
             })
         }
@@ -213,8 +213,8 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
         Ok(result) => { result }
         Err(e) => { 
             return Err(SilError {  
-                code: ErrorCode::YAMLWrite, 
-                description: "YAML Write error", 
+                code: ErrorCode::YAMLWrite.into(), 
+                description: "YAML Write error".into(), 
                 source: Some(Box::new(e)),
             })
         }
