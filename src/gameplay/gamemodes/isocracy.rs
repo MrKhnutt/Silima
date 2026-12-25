@@ -3,4 +3,6 @@
 //!   while successful voters have their weight divided by
 //!   three, to a minimum of one. The highest weighted total wins.
 
-pub(super) fn governance() {}
+use crate::gameplay::gamemodes::Gamestate;
+
+pub(super) async fn governance(state: &mut Gamestate) {}

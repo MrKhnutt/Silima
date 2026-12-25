@@ -1,4 +1,6 @@
 //! - **Polyarchy:** Inputs are randomly selected with weights
 //!   inversely proportional to their nonzero vote counts.
 
-pub(super) fn governance() {}
+use crate::gameplay::gamemodes::Gamestate;
+
+pub(super) async fn governance(state: &mut Gamestate) {}

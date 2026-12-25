@@ -2,4 +2,6 @@
 //!   completing typing exercises that meet speed and accuracy
 //!   requirements.
 
-pub(super) fn governance() {}
+use crate::gameplay::gamemodes::Gamestate;
+
+pub(super) async fn governance(state: &mut Gamestate) {}

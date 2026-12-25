@@ -1,3 +1,5 @@
 //! - **Democracy:** The input receiving the most votes wins.
 
-pub(super) fn governance() {}
+use crate::gameplay::gamemodes::Gamestate;
+
+pub(super) async fn governance(state: &mut Gamestate) {}
