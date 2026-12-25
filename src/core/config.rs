@@ -38,11 +38,15 @@ pub struct ServerOptions {
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct GamemodeDefaults {
-    pub democracy_defaults  : ServerOptions,
-    pub anarchy_defaults    : ServerOptions,
-    pub pause_defaults      : ServerOptions,
+    pub democracy_defaults  : ServerOptions,    // 0
+    pub anarchy_defaults    : ServerOptions,    // 1
+    pub pause_defaults      : ServerOptions,    // 2
+    pub sortition_defaults  : ServerOptions,    // 3
+    pub hegemony_defaults   : ServerOptions,    // 4
+    pub heterodoxy_defaults : ServerOptions,    // 5
+    pub polyarchy_defaults  : ServerOptions,    // 6
+
     pub initial_state       : usize,
-    // 0 is democracy, 1 is anarchy, 2 is paused
 }
 
 #[derive(serde::Deserialize, Serialize, Clone)]
