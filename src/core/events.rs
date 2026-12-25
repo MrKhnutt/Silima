@@ -29,12 +29,76 @@ pub enum MessageType {
     Ping(String),
 }
 
+#[repr(u16)]
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum Gamemode {
-    Anarchy,
-    Democracy,
-    Paused,
+    Democracy = 0,
+    Anarchy = 1,
+    Paused = 2,
+    Sortition = 3,
+    Hegemony = 4,
+    Heterodoxy = 5,
+    Polyarchy = 6,
 }
+impl From<Gamemode> for u16 {
+    fn from(mode: Gamemode) -> Self {
+        mode as u16
+    }
+}
+impl From<Gamemode> for usize {
+    fn from(mode: Gamemode) -> Self {
+        mode as usize
+    }
+}
+impl From<usize> for Gamemode {
+    fn from(num: usize) -> Self {
+        match num  {
+            x if x == Self::Democracy as usize => 
+                {Self::Democracy}
+            x if x == Self::Anarchy as usize => 
+                {Self::Anarchy}
+            x if x == Self::Paused as usize => 
+                {Self::Paused}
+            x if x == Self::Sortition as usize => 
+                {Self::Sortition}
+            x if x == Self::Hegemony as usize => 
+                {Self::Hegemony}
+            x if x == Self::Heterodoxy as usize => 
+                {Self::Heterodoxy}
+            x if x == Self::Polyarchy as usize => 
+                {Self::Polyarchy}
+            // defaults to paused if incorrect
+            // TODO log error?
+            _ =>
+                {Self::Paused}
+        }
+    }
+}
+impl From<u16> for Gamemode {
+    fn from(num: u16) -> Self {
+        match num  {
+            x if x == Self::Democracy as u16 => 
+                {Self::Democracy}
+            x if x == Self::Anarchy as u16 => 
+                {Self::Anarchy}
+            x if x == Self::Paused as u16 => 
+                {Self::Paused}
+            x if x == Self::Sortition as u16 => 
+                {Self::Sortition}
+            x if x == Self::Hegemony as u16 => 
+                {Self::Hegemony}
+            x if x == Self::Heterodoxy as u16 => 
+                {Self::Heterodoxy}
+            x if x == Self::Polyarchy as u16 => 
+                {Self::Polyarchy}
+            // defaults to paused if incorrect
+            // TODO log error?
+            _ =>
+                {Self::Paused}
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum AdminAction {
     GamemodeChange(Gamemode),
