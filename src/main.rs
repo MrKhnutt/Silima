@@ -183,12 +183,12 @@ async fn main() {
         eprintln!("Could not open admin page: {error}");
     } 
         
-    println!("{}", format!("Listening on ws://{clientAddr}:{clientPort}/ws"));
+    println!("Listening on ws://{clientAddr}:{clientPort}/ws");
 
     //retroarch network controllerreadYaml
     let raAddr = "127.0.0.1";
     let raPort = "55400";
-    println!("{}", format!("Talking on {raAddr}:0"));
+    println!("Talking on {raAddr}:0");
 
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     let raControllerParser = tokio::spawn(async move {

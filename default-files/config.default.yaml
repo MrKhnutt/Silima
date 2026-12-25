@@ -43,6 +43,19 @@ gamemode-defaults:
     <<: *server-defaults
     polling: false
     paused: true
+
+  sortition_defaults:
+    <<: *server-defaults
+
+  hegemony_defaults:
+    <<: *server-defaults
+
+  heterodoxy_defaults:
+    <<: *server-defaults
+    
+  polyarchy_defaults:
+    <<: *server-defaults
+
   initial-state: 0
   # 0 is democracy, 1 is anarcy, 2 is paused
 

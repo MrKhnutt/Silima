@@ -1,3 +1,5 @@
+#![allow(clippy::needless_return)]
+
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Value as yamlValue};
 
@@ -12,7 +14,7 @@ pub struct AdminOptions {
 }
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
-pub struct SVG {
+pub struct Svg {
     elements        : yamlValue,
     optimization    : yamlValue,
 }
@@ -38,18 +40,22 @@ pub struct ServerOptions {
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct GamemodeDefaults {
-    pub democracy_defaults  : ServerOptions,
-    pub anarchy_defaults    : ServerOptions,
-    pub pause_defaults      : ServerOptions,
+    pub democracy_defaults  : ServerOptions,    // 0
+    pub anarchy_defaults    : ServerOptions,    // 1
+    pub pause_defaults      : ServerOptions,    // 2
+    pub sortition_defaults  : ServerOptions,    // 3
+    pub hegemony_defaults   : ServerOptions,    // 4
+    pub heterodoxy_defaults : ServerOptions,    // 5
+    pub polyarchy_defaults  : ServerOptions,    // 6
+
     pub initial_state       : usize,
-    // 0 is democracy, 1 is anarchy, 2 is paused
 }
 
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct Config {
     pub administration  : AdminOptions,
-    pub svg             : SVG,
+    pub svg             : Svg,
     pub paths           : Paths,
     #[serde(rename = "gamemode-defaults")]
     pub gamemodeDefaults: GamemodeDefaults,
@@ -145,7 +151,7 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
             }
         };
 
-    let _ = match yamlValue.apply_merge() {
+    match yamlValue.apply_merge() {
         Ok(result) => { result }
             Err(e) => { 
                 return Err(SilError {  
@@ -203,7 +209,7 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
             })
         }
     };
-    let _ = match std::fs::write(CONFIG_PATH, yamlText) {
+    match std::fs::write(CONFIG_PATH, yamlText) {
         Ok(result) => { result }
         Err(e) => { 
             return Err(SilError {  
