@@ -1,12 +1,10 @@
 name: Silima Release
 
 on:
-workflow_dispatch:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
-
-  workflow_dispatch:
 
 permissions:
   contents: write
