@@ -45,6 +45,8 @@ pub struct GamemodeDefaults {
     pub hegemony_defaults   : ServerOptions,    // 4
     pub heterodoxy_defaults : ServerOptions,    // 5
     pub polyarchy_defaults  : ServerOptions,    // 6
+    pub isocracy_defaults   : ServerOptions,    // 7
+    pub meritocracy_defaults  : ServerOptions,  // 8
 
     pub initial_state       : usize,
 }

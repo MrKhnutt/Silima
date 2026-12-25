@@ -32,13 +32,15 @@ pub enum MessageType {
 #[repr(u16)]
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum Gamemode {
-    Democracy = 0,
-    Anarchy = 1,
-    Paused = 2,
-    Sortition = 3,
-    Hegemony = 4,
-    Heterodoxy = 5,
-    Polyarchy = 6,
+    Democracy   = 0,
+    Anarchy     = 1,
+    Paused      = 2,
+    Sortition   = 3,
+    Hegemony    = 4,
+    Heterodoxy  = 5,
+    Polyarchy   = 6,
+    Isocracy    = 7,
+    Meritocracy = 8,
 }
 impl From<Gamemode> for u16 {
     fn from(mode: Gamemode) -> Self {
