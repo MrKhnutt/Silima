@@ -1,3 +1,2 @@
-pub mod anarchy;
-pub mod democracy;
+pub mod gamemodes;
 pub mod input;
