@@ -1,7 +1,7 @@
 //! - **Anarchy:** Inputs are processed as they are received,
 //!   without vote aggregation.
 
-use crate::gameplay::gamemodes::{Gamestate, paused};
+use crate::gameplay::gamemodes::Gamestate;
 
 pub(super) async fn governance(state: &mut Gamestate) 
-    { paused::governance(state); }
+    { super::paused::governance(state).await; }
