@@ -92,7 +92,6 @@ impl Gamestate {
                 Button::from(winningId as u8)
             ));
     }
-    pub(super) fn verifyInput(&mut self) {}
     pub(super) fn if_idle(&mut self) -> bool {
         if self.voteMap.is_empty() {
             self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
@@ -106,5 +105,23 @@ impl Gamestate {
             format!("There are no detected input votes for this cycle")
                 .to_string())));
         true
+    }
+    pub(super) fn handleCommonEvent(&mut self, event: &SilEvent) -> bool {
+        match event {
+            SilEvent::ClientConnected(uid) => {
+                self.registerVoter(*uid);
+                true
+            }
+            SilEvent::ClientDisconnected(uid) => {
+                self.removeVoter(*uid);
+                true
+            }
+            SilEvent::Input(input)                  => {
+                // parse the input and add it to the map
+                self.castVote(input.clientId, input.clone().input.into());
+                true
+            }
+            _ => false,
+        }
     }
 }

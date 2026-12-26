@@ -26,27 +26,19 @@ pub(super) async fn governance(state: &mut Gamestate) {
         tokio::select! {
             // input received
             result = state.bcRx.recv() => { match result {
-            Ok(event) => { match event {
-                SilEvent::ClientConnected(uid)          => {
-                    state.registerVoter(uid);
-                }
-                SilEvent::ClientDisconnected(uid)       => {
-                    state.removeVoter(uid);
-                }
-                SilEvent::Input(input)                  => {
-                    // parse the input and add it to the map
-                    state.castVote(input.clientId, input.input.into());
-                }
-                SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
-                    // bcTx.send(SilEvent::ServerError(
-                    state.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                        format!("Sortition polling period updated to {}", period))
-                    ));
-                    state.interval = time::interval(
-                        Duration::from_millis(period as u64)
-                    );
-                }
-                _ =>{}
+            Ok(event) => { 
+                if state.handleCommonEvent(&event) { continue; }
+                match event {
+                    SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
+                        // bcTx.send(SilEvent::ServerError(
+                        state.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+                            format!("Sortition polling period updated to {}", period))
+                        ));
+                        state.interval = time::interval(
+                            Duration::from_millis(period as u64)
+                        );
+                    }
+                    _ =>{}
             }}
             Err(broadcast::error::RecvError::Lagged(count)) => {
                 SilError{
