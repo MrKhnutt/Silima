@@ -45,7 +45,7 @@ pub(super) async fn governance(state: &mut Gamestate) {
                 if state.handleCommonEvent(&event) { continue; }
                 match event {
                     SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
-                        // bcTx.send(SilEvent::ServerError(
+                        if period <= 0 { continue; } // TODO log error
                         state.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                             format!("Sortition polling period updated to {}", period))
                         ));
