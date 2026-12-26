@@ -86,28 +86,13 @@ async fn main() {
     //     }
     // }
 
-    // I don't know what I was doing here but it sucks, redo this
-    readYaml().await;
-    {
-        let mut i = 0;
-        loop {
-            match readYaml().await {
-                Ok(config) => { break; }
-                Err(e) => {
-                    //todo log error
-                    //todo limit tries
-                    let _ = config::yamlCodeReader(e);
-                    setup::initial_Startup().await;
-                }
-            }
-            if (i > 10) {
-                panic!("too many attempts");
-            }
-            i += 1;
+    let config = match config::initializeConfig().await {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("Unable to initialize configuration: {e}");
+            return;
         }
-    }
-    let config = readYaml().await.unwrap();
-    // end mess
+    };
 
     println!("Students connect to http://{localIp}:{clientPort}");
     println!("Admin connect to http://{localIp}:{adminPort}");

@@ -222,3 +222,26 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
 
     Ok(())
 }
+
+pub async fn initializeConfig() -> Result<Config, SilError> {
+    const MAX_RECOVERY_ATTEMPTS: usize = 10;
+
+    for _ in 0..MAX_RECOVERY_ATTEMPTS {
+        match readYaml().await {
+            Ok(config) => return Ok(config),
+
+            Err(e) => {
+                eprintln!("{e}");
+
+                if e.code == ErrorCode::CredentialsIncomplete as u16 {
+                    setup::initial_Startup().await;
+                } else {
+                    yamlCodeReader(e)?;
+                }
+            }
+        }
+    }
+
+    // Final validation following the last recovery attempt
+    readYaml().await
+}
