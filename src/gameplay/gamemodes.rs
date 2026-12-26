@@ -45,12 +45,12 @@ use crate::core::{config::{self, GamemodeDefaults, ServerOptions}, events::{Game
 
 use u32 as powerType;
 
-#[derive(serde::Deserialize, Clone)]
-#[serde(rename_all = "kebab-case")]
-pub struct Config {
-    #[serde(rename = "gamemode-defaults")]
-    gamemodeDefaults: GamemodeDefaults
-}
+// #[derive(serde::Deserialize, Clone)]
+// #[serde(rename_all = "kebab-case")]
+// pub struct Config {
+//     #[serde(rename = "gamemode-defaults")]
+//     gamemodeDefaults: GamemodeDefaults
+// }
 
 #[derive(Copy, Clone, Debug)]
 pub struct Vote {
@@ -65,7 +65,7 @@ impl Vote {
     pub fn new(input: i32, power: powerType) -> Self { Self { input, power } }
 }
 pub struct Gamestate {
-    config      : Config,                           // init state
+    config      : config::GamemodeDefaults, // init state
     state       : Gamemode,                         // curr game state
 
     pub bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
@@ -87,7 +87,7 @@ impl Gamestate {
         bcTx        : broadcast::Sender<SilEvent>,
         mut waRx    : watch::Receiver<Gamemode>,
         sdToken     : CancellationToken,
-        config      : Config,
+        config      : config::GamemodeDefaults,
     ) -> Self {
         let mut state = *waRx.borrow_and_update();
         let interval = Self::calculateInterval(&config, state);
@@ -150,25 +150,25 @@ impl Gamestate {
             Gamemode::Paused        => paused::governance(self).await,
         }
     }
-    fn calculateInterval(config: &Config, mode: Gamemode) -> Interval {
+    fn calculateInterval(config: &GamemodeDefaults, mode: Gamemode) -> Interval {
         time::interval(
             Duration::from_millis( match mode {
                 Gamemode::Anarchy => 
-                    { config.gamemodeDefaults.anarchy_defaults.voting_period }
+                    { config.anarchy_defaults.voting_period }
                 Gamemode::Democracy => 
-                    { config.gamemodeDefaults.democracy_defaults.voting_period }
+                    { config.democracy_defaults.voting_period }
                 Gamemode::Hegemony =>
-                    { config.gamemodeDefaults.hegemony_defaults.voting_period }
+                    { config.hegemony_defaults.voting_period }
                 Gamemode::Heterodoxy =>
-                    { config.gamemodeDefaults.heterodoxy_defaults.voting_period }
+                    { config.heterodoxy_defaults.voting_period }
                 Gamemode::Isocracy =>
-                    { config.gamemodeDefaults.isocracy_defaults.voting_period }
+                    { config.isocracy_defaults.voting_period }
                 Gamemode::Meritocracy =>
-                    { config.gamemodeDefaults.meritocracy_defaults.voting_period }
+                    { config.meritocracy_defaults.voting_period }
                 Gamemode::Polyarchy =>
-                    { config.gamemodeDefaults.polyarchy_defaults.voting_period }
+                    { config.polyarchy_defaults.voting_period }
                 Gamemode::Sortition => 
-                    { config.gamemodeDefaults.sortition_defaults.voting_period }
+                    { config.sortition_defaults.voting_period }
                 
                 Gamemode::Paused => 
                     { 1 } // paused
@@ -178,24 +178,24 @@ impl Gamestate {
     fn currentModeOptions(&self) -> &ServerOptions {
         match self.state {
             Gamemode::Anarchy => 
-                { &self.config.gamemodeDefaults.anarchy_defaults }
+                { &self.config.anarchy_defaults }
             Gamemode::Democracy => 
-                { &self.config.gamemodeDefaults.democracy_defaults }
+                { &self.config.democracy_defaults }
             Gamemode::Hegemony =>
-                { &self.config.gamemodeDefaults.hegemony_defaults }
+                { &self.config.hegemony_defaults }
             Gamemode::Heterodoxy =>
-                { &self.config.gamemodeDefaults.heterodoxy_defaults }
+                { &self.config.heterodoxy_defaults }
             Gamemode::Isocracy =>
-                { &self.config.gamemodeDefaults.isocracy_defaults }
+                { &self.config.isocracy_defaults }
             Gamemode::Meritocracy =>
-                { &self.config.gamemodeDefaults.meritocracy_defaults }
+                { &self.config.meritocracy_defaults }
             Gamemode::Polyarchy =>
-                { &self.config.gamemodeDefaults.polyarchy_defaults }
+                { &self.config.polyarchy_defaults }
             Gamemode::Sortition => 
-                { &self.config.gamemodeDefaults.sortition_defaults }
+                { &self.config.sortition_defaults }
             
             Gamemode::Paused => 
-                { &self.config.gamemodeDefaults.pause_defaults } // paused
+                { &self.config.pause_defaults } // paused
         }
     }
 
