@@ -8,8 +8,7 @@ use axum::{
     Router,
 };
 use tokio::{
-    net::{TcpListener, UdpSocket},
-    sync::{broadcast,},
+    net::{TcpListener, UdpSocket}, sync::{broadcast, watch,},
 };
 use tokio_util::sync::CancellationToken;
 // use serde_json::{json, Value};
@@ -23,10 +22,9 @@ mod gameplay;
 mod networking;
 mod core;
 
-use crate::core::{
-    config::{Config, readYaml},
-    events::{Input, SilEvent},
-};
+use crate::{core::{
+    config::{Config, readYaml}, events::{Gamemode, Input, SilEvent},
+}, emulation::retroarch::RetroArchService, networking::WatchEndpoint};
 use crate::core::config;
 use crate::networking::{
     admin,
@@ -116,8 +114,8 @@ async fn main() {
 
     let sdToken = CancellationToken::new();
     let (bcTx, _bcRx) = broadcast::channel(CAPACITY);
-    // let (pollTx, pollRx) = watch::channel::<Option<String>>(None);
     // T is send, R is receive
+    let (waTx, waRx) = watch::channel(config.gamemodeDefaults.initial_state.into());
 
     let (clTx, clSd) = (bcTx.clone(), sdToken.clone());
     let clientController =
@@ -130,7 +128,8 @@ async fn main() {
                             wsu,
                             clTx,
                             clSd,
-                            students::handleClient
+                            students::handleClient,
+                            None
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
@@ -147,7 +146,8 @@ async fn main() {
                             wsu,
                             adTx,
                             adSd,
-                            admin::handleClient
+                            admin::handleClient,
+                            Some(WatchEndpoint::Sender(waTx))
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
@@ -191,14 +191,22 @@ async fn main() {
     println!("{}", format!("Talking on {raAddr}:0"));
 
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
-    let raControllerParser = tokio::spawn(async move {
-        retroarch::handleRa(
-            raAddr.to_string(), 
-            format!("{raAddr}:{raPort}"), 
-            raTx,
-            raSd
-        ).await
-    });
+    
+    let mut raService = RetroArchService::new(
+        raAddr.to_string(), 
+        format!("{raAddr}:{raPort}"), 
+        raTx, 
+        raSd
+    ).await.run();
+    
+    // let raControllerParser = tokio::spawn(async move {
+    //     retroarch::handleRa(
+    //         raAddr.to_string(), 
+    //         format!("{raAddr}:{raPort}"), 
+    //         raTx,
+    //         raSd
+    //     ).await
+    // });
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     let adminCommandParser = tokio::spawn(async move {
         admin::adminMessageParser(
@@ -222,7 +230,8 @@ async fn main() {
     let _ = tokio::join!(
         adminService,           // Admin served webpage
         clientService,          // Client Controller
-        raControllerParser,     // Parser for Controller Echoing
+        // raControllerParser,     // Parser for Controller Echoing
+        raService,
         adminCommandParser,     // Parser for Admin input? Redundant?
     );
 }

@@ -13,14 +13,9 @@ use super::protocol;
 use super::verifyPassword;
 
 use crate::{
-    core::config,
-    core::events::{
-        AdminAction::{self, GamemodeChange},
-        MessageType,
-        SilEvent,
-        Gamemode,
-    },
-    networking::{self, hashPassword},
+    core::{config, events::{
+        AdminAction::{self, GamemodeChange}, Gamemode, MessageType, SilEvent,
+    }}, networking::{self, WatchEndpoint, hashPassword},
 };
 
 /// Creates a websocket that facilitates connection between the provided webpage
@@ -31,7 +26,8 @@ use crate::{
 pub async fn handleClient(
     socket  : WebSocket, 
     token   : CancellationToken,
-    bcTx    : broadcast::Sender<SilEvent>
+    bcTx    : broadcast::Sender<SilEvent>,
+    waTx    : Option<WatchEndpoint>
 ){
 
     let (
@@ -122,31 +118,37 @@ pub async fn handleClient(
                             token.cancel();
                         },
                         Some("vote-state") => {
-                            match jsonMsg.get("value").and_then(|v| v.as_u64()) {
-                                Some(0) => {
-                                    bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(Gamemode::Anarchy)));
+                            match jsonMsg.get("value")
+                                .and_then(|v| v.as_u64())
+                                .map(Gamemode::from) 
+                            {
+                                Some(Gamemode::Anarchy) => {
+                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
+                                        tx.send(Gamemode::Anarchy);
+                                    }
                                     bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                         "Setting gamemode to Anarchy"
                                     .to_string())));
                                 }
-                                Some(1) => {
-                                    bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(Gamemode::Democracy)));
+                                Some(Gamemode::Democracy) => {
+                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
+                                        tx.send(Gamemode::Democracy);
+                                    }
                                         bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                             "Setting gamemode to Democracy"
                                         .to_string())));
                                 }
-                                Some(2) => {
-                                    bcTx.send(SilEvent::AdminMessage(
-                                        GamemodeChange(Gamemode::Paused)));
+                                Some(Gamemode::Paused) => {
+                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
+                                        tx.send(Gamemode::Paused);
+                                    }
                                     bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                         "Toggling Pause State"
                                     .to_string())));
                                 }
                                 Some(unknown) => { 
                                     bcTx.send(SilEvent::ServerMessage(MessageType::Warning(
-                                        format!("Unknown type \"{unknown}\" received from Admin")
+                                        format!("Unknown type \"{:?}\" received from Admin", unknown)
                                     .to_string())));
                                 },
                                 None => { 

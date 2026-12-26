@@ -1,5 +1,7 @@
 use axum::extract::ws::Message;
 
+use crate::emulation::button::Button;
+
 #[derive(Clone)]
 pub struct Input {
     pub clientId    : u16,      ////// Atomic Client Id
@@ -11,6 +13,7 @@ pub enum SilEvent {
     ClientConnected(u16),       // u16 of the Client Connection
     ClientDisconnected(u16),    // u16 of the Client Disconnection
     Input(Input),               // Controller Input
+    SelectedInput(Button),      // Verified Input
     PollUpdate(String),         // JSON string of poll updates
     AdminMessage(AdminAction),  // 
     ClientError(u16, String),   // Client transmitted error from connection
@@ -52,6 +55,11 @@ impl From<Gamemode> for usize {
         mode as usize
     }
 }
+impl From<Gamemode> for u64 {
+    fn from(mode: Gamemode) -> Self {
+        mode as u64
+    }
+}
 impl From<usize> for Gamemode {
     fn from(num: usize) -> Self {
         match num  {
@@ -82,6 +90,11 @@ impl From<usize> for Gamemode {
 }
 impl From<u16> for Gamemode {
     fn from(num: u16) -> Self {
+        Self::from(num as usize)
+    }
+}
+impl From<u64> for Gamemode {
+    fn from(num: u64) -> Self {
         Self::from(num as usize)
     }
 }

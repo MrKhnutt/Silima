@@ -11,17 +11,20 @@ use axum::{
     extract::ws::{WebSocket, WebSocketUpgrade},
     response::Response,
 };
-use tokio::{
-    sync::{broadcast},
-};
+use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 use argon2::{
     Argon2,
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 
-use crate::core::events::{SilEvent, MessageType};
+use crate::core::events::{Gamemode, MessageType, SilEvent};
 // use serde_json::{Value};
+
+pub enum WatchEndpoint {
+    Sender(watch::Sender<Gamemode>),
+    Receiver(watch::Receiver<Gamemode>),
+}
 
 /// A simple function that takes in a handler in the style of ```AdminWebsocket::handleClient``` as 
 /// it's main argument, the websocket is created and handed off to the functional parameter
@@ -29,13 +32,15 @@ pub async fn websocketHandler<FN, FUT>(
     ws: WebSocketUpgrade, 
     bcTx    : broadcast::Sender<SilEvent>,
     token   : CancellationToken,
-    handles : FN
+    handles : FN,
+    watchOption : Option<WatchEndpoint>
 ) -> Response 
     where
         FN: Fn(
             WebSocket,
             CancellationToken,
-            broadcast::Sender<SilEvent>
+            broadcast::Sender<SilEvent>,
+            Option<WatchEndpoint>
 ) -> FUT + Send + 'static, 
      FUT: Future<Output = ()> + Send + 'static, {
     bcTx.send(SilEvent::ServerMessage(MessageType::Info("Connection Request Received".to_string())));
@@ -44,7 +49,8 @@ pub async fn websocketHandler<FN, FUT>(
         handles(
             ws,         // websocket
             token,      // cancellation token
-            bcTx        // broadcast channel
+            bcTx,       // broadcast channel
+            watchOption
         )
     })
 }

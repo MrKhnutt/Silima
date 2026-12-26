@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 
 use super::protocol;
 
-use crate::core::events::{MessageType, Input};
+use crate::{core::events::{Input, MessageType}, networking::WatchEndpoint};
 use crate::{
     ATOMIC_ID, 
     SILIMA_BUILD_JS_HASH, 
@@ -27,7 +27,8 @@ use crate::{
 pub async fn handleClient(
     socket: WebSocket, 
     token   : CancellationToken,
-    bcTx    : broadcast::Sender<SilEvent>
+    bcTx    : broadcast::Sender<SilEvent>,
+    _wa     : Option<WatchEndpoint>
 ){
     let userID = ATOMIC_ID.fetch_add(1, Ordering::Relaxed);
     let mut bcRx = bcTx.subscribe();

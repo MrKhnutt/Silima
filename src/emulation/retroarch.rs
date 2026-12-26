@@ -491,18 +491,32 @@ impl RetroArchService {
         }
         
     }
-    pub async fn run(&mut self) {
+    pub async fn run(mut self) {
         loop { tokio::select! {
             result = self.bcRx.recv() => {
+                match result {
+                    Ok(SilEvent::SelectedInput(button)) => {
+                        if let Err(e) = self.sendInput(button).await {
+                            // TODO log error
+                        } else {
+                            // TODO log info
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        // TODO handle error
+                    }
+                }
             }
             _ = self.token.cancelled() => { break; }
         }}
     } 
-    pub async fn sendInput(&self, button  : impl Into<i32> + Copy) {
-        // TODO Logging
-        self.press(button).await;
+    pub async fn sendInput(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
+        self.press(button).await?;
         time::sleep(Duration::from_millis(40)).await;
-        self.release(button).await;
+        self.release(button).await?;
+
+        Ok(())
     }
     async fn press(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         let packet = Self::raPacker(button, true)?;
