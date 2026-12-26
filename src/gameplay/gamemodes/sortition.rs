@@ -2,6 +2,7 @@
 //!   a probability proportional to its vote count.
 
 use crate::SilEvent;
+use crate::emulation::button::Button;
 use crate::networking::protocol;
 use crate::gameplay::gamemodes::{Gamestate, Vote};
 use crate::core::{
@@ -144,14 +145,11 @@ pub(super) async fn governance(state: &mut Gamestate) {
                 },
                 Err(e) => println!("{e}"),
             }
-            // we're refactoring input.rs to take a broadcast, yes?
-            // TODO
-            // ra_packet builds the byte collection through shifting to send via UDP
 
-            // TODO
-            // let _ = state.udp.send_to(&ra_packet(id, 1), &udpAddress).await;  // press
-            // time::sleep(Duration::from_millis(1)).await;
-            // let _ = udp.send_to(&ra_packet(id, 0), &udpAddress).await;  // unpress
+            // send request for input to service
+            state.bcTx.send(SilEvent::SelectedInput(
+                Button::from(id as u8)
+            ));
         }
         _ = state.waRx.changed() => { break; }
         _ = state.sdToken.cancelled() => { break; }
