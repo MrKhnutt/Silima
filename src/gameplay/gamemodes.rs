@@ -133,6 +133,7 @@ impl Gamestate {
         self.gmToken = self.sdToken.child_token();
 
         self.interval = Self::calculateInterval(&self.config, self.state);
+        self.clearVotes();
 
         // log state change TODO
         

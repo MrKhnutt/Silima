@@ -11,8 +11,8 @@ svg:
     opacity: "1.0"
 
   optimization:
-    remove_metadata: true
-    strip_comments: true
+    remove-metadata: true
+    strip-comments: true
 
 paths:
   saves: ""
@@ -44,22 +44,22 @@ gamemode-defaults:
     polling: false
     paused: true
 
-  sortition_defaults:
+  sortition-defaults:
     <<: *server-defaults
 
-  hegemony_defaults:
+  hegemony-defaults:
     <<: *server-defaults
 
-  heterodoxy_defaults:
+  heterodoxy-defaults:
     <<: *server-defaults
     
-  polyarchy_defaults:
+  polyarchy-defaults:
     <<: *server-defaults
 
-  isocracy_defaults:
+  isocracy-defaults:
     <<: *server-defaults
 
-  meritocracy_defaults:
+  meritocracy-defaults:
     <<: *server-defaults
 
   initial-state: 0
