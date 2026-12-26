@@ -61,12 +61,12 @@ impl Gamestate {
     }
     pub(super) fn publishPoll(&mut self, winningId: i32) {
         let voteCount = self.countVotes();
-        let Some(winningCount) = voteCount.get(&winningId) else {
+        let Some(&winningCount) = voteCount.get(&winningId) else {
             // TODO log error
             return;
         };
         // Place selected input first, then sort remaining inputs by popularity
-        let mut v: Vec<(i32, i32)> = voteCount.clone().into_iter().collect();
+        let mut v: Vec<(i32, i32)> = voteCount.into_iter().collect();
         v.sort_by_key(|&(input, count)| (input != winningId, Reverse(count)));
 
         let pollcount = self.currentModeOptions().poll_actions;
@@ -118,7 +118,7 @@ impl Gamestate {
             }
             SilEvent::Input(input)                  => {
                 // parse the input and add it to the map
-                self.castVote(input.clientId, input.clone().input.into());
+                self.castVote(input.clientId, input.input.as_str().into());
                 true
             }
             _ => false,
