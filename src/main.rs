@@ -31,6 +31,7 @@ use crate::networking::{
     students,
     setup,
 };
+use crate::gameplay::gamemodes::Gamestate;
 use crate::emulation::retroarch;
 
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
@@ -65,27 +66,6 @@ async fn main() {
     let adminPort = "42614";
 
     // first time setup
-    let mut config: Config;
-    // loop {
-    //     match readYaml() {
-    //         Ok(config) => {
-    //             if (
-    //                 config.administration.name.is_empty()       ||
-    //                 config.administration.password.is_empty()   ||
-    //                 config.paths.saves.is_empty()
-    //             ) {
-    //                 Initial::initial_Startup().await;
-    //             } else {
-    //                 break;
-    //             }
-    //         }
-    //         Err(e) => {
-    //             ConfigYaml::remakeYaml();
-    //             println!("{e}");
-    //         }
-    //     }
-    // }
-
     let config = match config::initializeConfig().await {
         Ok(config) => config,
         Err(e) => {
@@ -155,12 +135,6 @@ async fn main() {
         adminListener.local_addr().unwrap().port(),
     );
 
-    // if let Err(error) = webbrowser::open(&format!("http://{localIp}:{adminPort}")) {
-    //     eprintln!("Could not open admin page: {error}");
-    // } 
-    // if let Err(error) = webbrowser::open(&format!("http://{localIp}:{clientPort}")) {
-    //     eprintln!("Could not open client page: {error}");
-    // }
     if let Err(error) = webbrowser::open(&format!("http://silima-{}.local:{clientPort}", config.administration.name)) {
         eprintln!("Could not open client page: {error}");
     }
@@ -183,15 +157,17 @@ async fn main() {
         raTx, 
         raSd
     ).await.run();
+
+    let (bcTxClone, sdTokenClone) = (bcTx.clone(), sdToken.clone());
+    // Gamestate service
+    let mut gamestateService = Gamestate::new(
+        bcTxClone,
+        waRx,
+        sdTokenClone,
+        config.gamemodeDefaults
+    );
     
-    // let raControllerParser = tokio::spawn(async move {
-    //     retroarch::handleRa(
-    //         raAddr.to_string(), 
-    //         format!("{raAddr}:{raPort}"), 
-    //         raTx,
-    //         raSd
-    //     ).await
-    // });
+    // Admin and Client Webpage routers and Services
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     let adminCommandParser = tokio::spawn(async move {
         admin::adminMessageParser(
@@ -217,6 +193,7 @@ async fn main() {
         clientService,          // Client Controller
         // raControllerParser,     // Parser for Controller Echoing
         raService,
+        gamestateService.selfGovern(),
         adminCommandParser,     // Parser for Admin input? Redundant?
     );
 }
