@@ -14,13 +14,10 @@ use std::{time::Duration, collections::HashMap, cmp::Reverse};
 use rand::seq::IteratorRandom;
 use tokio::{time, sync::broadcast};
 
-const SORTITION_POWER: u32 = 1;
-use SORTITION_POWER as power;
-
-const   SORTITION_CODE: u16 = (Gamemode::Sortition as u16) * 10;
-use     SORTITION_CODE as error_adder;
-
 use Gamemode::Sortition as curr_state;
+
+const POWER: u32 = 1;
+const   ERROR_ADDER: u16 = (curr_state as u16) * 10;
 
 fn selectVote(state: &mut Gamestate) -> Option<i32> {
     let Some(winningInput) = state.voteMap
