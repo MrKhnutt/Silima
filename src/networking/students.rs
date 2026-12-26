@@ -44,12 +44,14 @@ pub async fn handleClient(
             Ok(_) => { break; }
             Err(_) => {
                 // TODO, limit to x attempts before dropping connection
+                // TODO log error
             }
     }};
     let _ = wsSender.send(Message::Text(protocol::sendVersion().into())).await;
     bcTx.send(SilEvent::ServerMessage(MessageType::Info(
         format!("Client {userID} connected")
         .to_string())));
+    bcTx.send(SilEvent::ClientConnected(userID));
 
     // begin process loop
     loop{ tokio::select! {
@@ -116,7 +118,6 @@ pub async fn handleClient(
                 }
 
                 Some(Ok(Message::Close(_))) => {
-                    let _ = bcTx.send(SilEvent::ClientDisconnected(userID));
                     break;
                 }
 
@@ -128,7 +129,6 @@ pub async fn handleClient(
                         userID, 
                         MessageType::Warning(format!("Unexpected message from {userID}")))
                     );
-                    // bcTx.send(SilEvent::ClientDisconnected(userID));
                     // break;
                 }
                 Some(Err(error)) => {
@@ -138,7 +138,6 @@ pub async fn handleClient(
                         userID, 
                         MessageType::Error(format!("WebSocket error: {error} from {userID}")))
                     );
-                    bcTx.send(SilEvent::ClientDisconnected(userID));
                     break;
                 }
                 None => { break; }
@@ -158,4 +157,5 @@ pub async fn handleClient(
             break;
         }
     }}
+    bcTx.send(SilEvent::ClientDisconnected(userID));
 }
