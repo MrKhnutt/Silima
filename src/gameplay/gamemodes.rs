@@ -41,7 +41,7 @@ use std::{collections::HashMap, hash::Hash, time::Duration};
 use tokio::{sync::{broadcast, watch}, time::{self, Interval}};
 use tokio_util::sync::CancellationToken;
 
-use crate::core::{config::{self, GamemodeDefaults}, events::{Gamemode, SilEvent}};
+use crate::core::{config::{self, GamemodeDefaults, ServerOptions}, events::{Gamemode, SilEvent}};
 
 use u32 as powerType;
 
@@ -173,6 +173,29 @@ impl Gamestate {
                     { 1 } // paused
             })
         )
+    }
+    fn currentModeOptions(&self) -> &ServerOptions {
+        match self.state {
+            Gamemode::Anarchy => 
+                { &self.config.gamemodeDefaults.anarchy_defaults }
+            Gamemode::Democracy => 
+                { &self.config.gamemodeDefaults.democracy_defaults }
+            Gamemode::Hegemony =>
+                { &self.config.gamemodeDefaults.hegemony_defaults }
+            Gamemode::Heterodoxy =>
+                { &self.config.gamemodeDefaults.heterodoxy_defaults }
+            Gamemode::Isocracy =>
+                { &self.config.gamemodeDefaults.isocracy_defaults }
+            Gamemode::Meritocracy =>
+                { &self.config.gamemodeDefaults.meritocracy_defaults }
+            Gamemode::Polyarchy =>
+                { &self.config.gamemodeDefaults.polyarchy_defaults }
+            Gamemode::Sortition => 
+                { &self.config.gamemodeDefaults.sortition_defaults }
+            
+            Gamemode::Paused => 
+                { &self.config.gamemodeDefaults.pause_defaults } // paused
+        }
     }
 
 }
