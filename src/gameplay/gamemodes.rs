@@ -46,17 +46,18 @@ use u32 as powerType;
 
 #[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "kebab-case")]
-pub(super) struct Config {
+pub struct Config {
     #[serde(rename = "gamemode-defaults")]
     gamemodeDefaults: GamemodeDefaults
 }
-pub(super) struct Voter {
+#[derive(Copy, Clone, Debug)]
+pub struct Voter {
     uid     : u16,
     vote    : i32,
     power   : powerType,
 }
 #[derive(Copy, Clone, Debug)]
-pub(super) struct Vote {
+pub struct Vote {
     input   : i32,
     power   : powerType,
 }
@@ -65,8 +66,7 @@ impl Vote {
     pub fn null_vote() -> Self { Self { input: -1, power: 1 } }
     pub fn new(input: i32, power: powerType) -> Self { Self { input, power } }
 }
-pub(super) struct Gamestate {
-    address     : String,                           // broadcast address
+pub struct Gamestate {
     config      : Config,                           // init state
     state       : Gamemode,                         // curr game state
 
@@ -87,7 +87,6 @@ pub(super) struct Gamestate {
 
 impl Gamestate {
     pub fn new(
-        udpAddress  : String,
         bcTx        : broadcast::Sender<SilEvent>,
         mut waRx    : watch::Receiver<Gamemode>,
         sdToken     : CancellationToken,
@@ -97,7 +96,6 @@ impl Gamestate {
         let interval = Self::calculateInterval(&config, state);
 
         let mut instance = Self {
-            address     : udpAddress,
             state       : state,
 
             bcTx        : bcTx.clone(),
