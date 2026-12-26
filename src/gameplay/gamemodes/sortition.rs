@@ -20,6 +20,8 @@ use SORTITION_POWER as power;
 const   SORTITION_CODE: u16 = (Gamemode::Sortition as u16) * 10;
 use     SORTITION_CODE as error_adder;
 
+use Gamemode::Sortition as curr_state;
+
 fn selectVote(state: &mut Gamestate) -> Option<i32> {
     let Some(winningInput) = state.voteMap
         .values()
@@ -47,7 +49,7 @@ pub(super) async fn governance(state: &mut Gamestate) {
                         SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
                             if period <= 0 { continue; } // TODO log error
                             state.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                                format!("Sortition polling period updated to {}", period))
+                                format!("{curr_state:?} polling period updated to {}", period))
                             ));
                             state.interval = time::interval(
                                 Duration::from_millis(period as u64)
@@ -57,7 +59,7 @@ pub(super) async fn governance(state: &mut Gamestate) {
                 }}
                 Err(broadcast::error::RecvError::Lagged(count)) => {
                     SilError{
-                        code: ErrorCode::MissedMessages.forGamemode(Gamemode::Sortition),
+                        code: ErrorCode::MissedMessages.forGamemode(curr_state),
                         description: format!("Missed {count} broadcast messages").into(),
                         source: None,
                     };
