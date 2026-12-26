@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use std::sync::atomic::Ordering;
 
 use super::protocol;
+use crate::emulation::button::Button;
 
 use crate::{core::events::{Input, MessageType}, networking::WatchEndpoint};
 use crate::{
@@ -91,7 +92,10 @@ pub async fn handleClient(
                                 .to_string())));
                             let _ = bcTx.send(SilEvent::Input(Input{
                                 clientId : userID,
-                                input    : recvJson["value"].to_string()
+                                input    : recvJson["value"]
+                                                .as_str()
+                                                .unwrap_or(Button::Invalid.asStr())
+                                                .into()
                             }));
                             Ok("Ok")
                         }

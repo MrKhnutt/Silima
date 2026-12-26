@@ -18,6 +18,10 @@ impl Gamestate {
     }
 
     pub(super) fn castVote(&mut self, uid: u16, input: Button) {
+        if input == Button::Invalid {
+            // TODO log error
+            return;
+        }
         // Update voter
         if let Some(vote) = self.voteMap.get_mut(&uid) {
             vote.input = input as i32;
