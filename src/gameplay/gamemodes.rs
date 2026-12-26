@@ -34,6 +34,7 @@ pub mod democracy;
 pub mod isocracy;
 pub mod meritocracy;
 pub mod paused;
+mod common;
 
 use std::{collections::HashMap, hash::Hash, time::Duration};
 

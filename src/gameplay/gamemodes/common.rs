@@ -1,0 +1,107 @@
+use std::{cmp::Reverse, collections::HashMap};
+
+use crate::{core::events::{MessageType, SilEvent}, emulation::button::Button, gameplay::gamemodes::Vote, networking::protocol};
+
+use super::Gamestate;
+
+impl Gamestate {
+    pub(super) fn registerVoter(&mut self, uid: u16) {
+        // Register voter
+        self.voteMap.entry(uid).or_insert(Vote::new_user());
+    }
+
+    pub(super) fn removeVoter(&mut self, uid: u16) {
+        // Remove voter
+        if let None = self.voteMap.remove(&uid) {
+            // TODO log error of trying to remove user who does not exist?
+        }
+    }
+
+    pub(super) fn castVote(&mut self, uid: u16, input: Button) {
+        // Update voter
+        if let Some(vote) = self.voteMap.get_mut(&uid) {
+            vote.input = input as i32;
+        } else {
+            // TODO log error
+        }
+    }
+
+    pub(super) fn clearVotes(&mut self) {
+        // Clear votes
+        for vote in self.voteMap.values_mut() {
+            vote.input = -1;
+        }
+    }
+    pub(super) fn countVotes(&mut self) -> HashMap<i32, i32> {
+        let mut voteCount: HashMap<i32, i32> = HashMap::new();
+
+        for vote in self.voteMap.values_mut() {
+            if vote.input != -1 {
+                *voteCount.entry(vote.input).or_insert(0) += 1;
+            }
+        }
+
+        voteCount
+    }
+    pub(super) fn clearCountVotes(&mut self) -> HashMap<i32, i32> {
+        let mut voteCount: HashMap<i32, i32> = HashMap::new();
+
+        for vote in self.voteMap.values_mut() {
+            if vote.input != -1 {
+                *voteCount.entry(vote.input).or_insert(0) += 1;
+            }
+            vote.input = -1;
+        }
+
+        voteCount
+    }
+    pub(super) fn publishPoll(&mut self, winningId: i32) {
+        let voteCount = self.countVotes();
+        let Some(winningCount) = voteCount.get(&winningId) else {
+            // TODO log error
+            return;
+        };
+        // Place selected input first, then sort remaining inputs by popularity
+        let mut v: Vec<(i32, i32)> = voteCount.clone().into_iter().collect();
+        v.sort_by_key(|&(input, count)| (input != winningId, Reverse(count)));
+
+        let pollcount = self.config.gamemodeDefaults
+            .sortition_defaults.poll_actions;
+
+        v.truncate(pollcount);
+
+        let _ = self.bcTx.send(SilEvent::ServerMessage(
+            MessageType::Info(format!("Voted {} at {} times", winningId, winningCount))
+        ));
+
+        // Send polling statistics
+        match protocol::createPollingJson(v) {
+            Ok(json) => {
+                let _ = self.bcTx.send(
+                    SilEvent::PollUpdate(json.to_string())
+                );
+            },
+            Err(e) => println!("{e}"),
+        }
+    }
+    pub(super) fn submitInput(&mut self, winningId: i32) {
+        self.bcTx.send(SilEvent::SelectedInput(
+                Button::from(winningId as u8)
+            ));
+    }
+    pub(super) fn verifyInput(&mut self) {}
+    pub(super) fn if_idle(&mut self) -> bool {
+        if self.voteMap.is_empty() {
+            self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+                format!("There are no detected users connected for this cycle")
+                .to_string())));
+            return true;
+        } else if self.voteMap.values().any(|vote| vote.input != -1) {
+            return false;
+        }
+        self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+            format!("There are no detected input votes for this cycle")
+                .to_string())));
+        true
+    }
+}
