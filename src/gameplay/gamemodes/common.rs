@@ -36,10 +36,10 @@ impl Gamestate {
             vote.input = -1;
         }
     }
-    pub(super) fn countVotes(&mut self) -> HashMap<i32, i32> {
+    pub(super) fn countVotes(&self) -> HashMap<i32, i32> {
         let mut voteCount: HashMap<i32, i32> = HashMap::new();
 
-        for vote in self.voteMap.values_mut() {
+        for vote in self.voteMap.values() {
             if vote.input != -1 {
                 *voteCount.entry(vote.input).or_insert(0) += 1;
             }
