@@ -2,6 +2,7 @@
 
 use serde_json;
 use serde::{Deserialize, Serialize};
+use strum::IntoEnumIterator;
 
 use crate::SILIMA_BUILD_VER;
 
@@ -49,5 +50,19 @@ pub fn passwordResponse(status: bool) -> std::string::String {
         r#type: "password-response",
         msg: "",
         value: status
+    }).unwrap()
+}
+
+pub fn gamemodesPackage() -> std::string::String {
+    let modes: Vec<_> = crate::core::events::Gamemode::iter()
+        .map(|mode| serde_json::json!({
+            "id" : mode as u16,
+            "name" : format!("{mode:?}"),
+        }))
+        .collect();
+    serde_json::to_string( &JsonPackage {
+        r#type: "gamemodes",
+        msg: "",
+        value: modes
     }).unwrap()
 }

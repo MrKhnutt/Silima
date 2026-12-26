@@ -1,4 +1,5 @@
 use axum::extract::ws::Message;
+use strum::IntoEnumIterator;
 
 use crate::emulation::button::Button;
 
@@ -33,7 +34,7 @@ pub enum MessageType {
 }
 
 #[repr(u16)]
-#[derive(PartialEq, Clone, Copy, Debug)]
+#[derive(PartialEq, Clone, Copy, Debug, strum::EnumIter)]
 pub enum Gamemode {
     Democracy   = 0,
     Anarchy     = 1,
@@ -44,6 +45,11 @@ pub enum Gamemode {
     Polyarchy   = 6,
     Isocracy    = 7,
     Meritocracy = 8,
+}
+impl Gamemode {
+    pub fn fromId(id: u64) -> Option<Self> {
+        Self::iter().find(|mode| *mode as u64 == id)
+    }
 }
 impl From<Gamemode> for u16 {
     fn from(mode: Gamemode) -> Self {

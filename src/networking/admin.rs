@@ -118,44 +118,20 @@ pub async fn handleClient(
                             token.cancel();
                         },
                         Some("vote-state") => {
-                            match jsonMsg.get("value")
+                            let mode = jsonMsg.get("value")
                                 .and_then(|v| v.as_u64())
-                                .map(Gamemode::from) 
-                            {
-                                Some(Gamemode::Anarchy) => {
-                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
-                                        tx.send(Gamemode::Anarchy);
-                                    }
-                                    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                                        "Setting gamemode to Anarchy"
-                                    .to_string())));
+                                .and_then(Gamemode::fromId);
+                            if let Some(id) = mode {
+                                if let Some(WatchEndpoint::Sender(tx)) = &waTx {
+                                    tx.send(id);
                                 }
-                                Some(Gamemode::Democracy) => {
-                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
-                                        tx.send(Gamemode::Democracy);
-                                    }
-                                        bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                                            "Setting gamemode to Democracy"
-                                        .to_string())));
-                                }
-                                Some(Gamemode::Paused) => {
-                                    if let Some(WatchEndpoint::Sender(tx)) = &waTx {
-                                        tx.send(Gamemode::Paused);
-                                    }
-                                    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                                        "Toggling Pause State"
-                                    .to_string())));
-                                }
-                                Some(unknown) => { 
-                                    bcTx.send(SilEvent::ServerMessage(MessageType::Warning(
-                                        format!("Unknown type \"{:?}\" received from Admin", unknown)
-                                    .to_string())));
-                                },
-                                None => { 
-                                    bcTx.send(SilEvent::ServerMessage(MessageType::Warning(
-                                        "Unknown state change received from Admin: None"
-                                    .to_string())));
-                                },
+                                bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+                                    format!("Setting gamemode to {mode:?}")
+                                .to_string())));
+                            } else if let Some(_) = mode {
+                                // TODO
+                            } else {
+                                // TODO
                             }
                         }
                         Some("set-voting-period") => {
