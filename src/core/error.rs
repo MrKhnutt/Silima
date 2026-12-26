@@ -20,6 +20,18 @@ pub enum ErrorCode {
     ConfigGenerated     = 001,
     ConfigCorrupted     = 002,
 
+    // #--YAML IMPORT CODES
+    YAMLFind            = 500,
+    YAMLParse           = 501,
+    YAMLMerge           = 502,
+    YAMLConfig          = 503,
+
+    YAMLSerialize       = 520,
+    YAMLWrite           = 521,
+
+    YAMLNoGenerate      = 530,
+    YAMLNoRename        = 531,
+
     // GAMEMODE ERRORS
     NoAction            = 600,
     NoUsers             = 601,
@@ -33,20 +45,19 @@ pub enum ErrorCode {
     ReservedGm2         = 607,
     ReservedGm3         = 608,
 
-    // #--YAML IMPORT CODES
-    YAMLFind            = 500,
-    YAMLParse           = 501,
-    YAMLMerge           = 502,
-    YAMLConfig          = 503,
-
-    YAMLSerialize       = 520,
-    YAMLWrite           = 521,
-
-    YAMLNoGenerate      = 530,
-    YAMLNoRename        = 531,
-
     //
     InvalidOperation    = 666,
+
+    // Emulation Errors
+    InputOutOfRange     = 700,
+    InputInvalid        = 701,
+    PressStateInvalid   = 702,
+
+    // Network Errors
+    UdpSendFailed       = 730,
+    TcpSendFailed       = 731,
+    UdpBindFailed       = 732,
+    TcpBindFailed       = 733,
 }
 impl std::fmt::Display for ErrorCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
