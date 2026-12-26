@@ -38,7 +38,7 @@ pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");
 pub const SILIMA_BUILD_VER: &str = env!("CARGO_PKG_VERSION");
 
-const CAPACITY      : usize     = 32;
+const CAPACITY      : usize     = 2048;
 
 pub static ATOMIC_ID: AtomicU16 = AtomicU16::new(1);
 
