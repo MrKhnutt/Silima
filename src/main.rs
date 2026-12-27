@@ -164,7 +164,7 @@ async fn main() {
         bcTxClone,
         waRx,
         sdTokenClone,
-        config.gamemodeDefaults
+        config
     );
     
     // Admin and Client Webpage routers and Services

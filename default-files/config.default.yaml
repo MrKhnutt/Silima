@@ -23,17 +23,19 @@ paths:
   files:
     manifest: "manifest.json"
 
-server-defaults: &server-defaults
-  ms-input: 40          # press length
-  voting-period: 2000
+gamestate:
   poll-actions: 4       # displayed poll actions
+  ms-input: 40          # press length
+  govern-session-length: 300  # full time for govern session
+
+
+server-defaults: &server-defaults
+  voting-period: 2000
   votable: true         # able to select by clients
   vote-active: true     # toggled by admin to be seen, subset of votable
   fractional-session: false   # shorter than listed
   fractional-length: 3        # divisor for govern session
-  govern-session-length: 300  # full time for govern session
   polling: true
-  paused: false
 
 gamemode-defaults:
   democracy-defaults:
@@ -49,7 +51,6 @@ gamemode-defaults:
   pause-defaults:
     <<: *server-defaults
     polling: false
-    paused: true
 
   sortition-defaults:
     <<: *server-defaults

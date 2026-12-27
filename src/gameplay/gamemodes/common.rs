@@ -69,7 +69,7 @@ impl Gamestate {
         let mut v: Vec<(i32, i32)> = voteCount.into_iter().collect();
         v.sort_by_key(|&(input, count)| (input != winningId, Reverse(count)));
 
-        let pollcount = self.currentModeOptions().poll_actions;
+        let pollcount = self.settings.poll_actions;
 
         v.truncate(pollcount);
 

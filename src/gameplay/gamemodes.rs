@@ -65,7 +65,8 @@ impl Vote {
     pub fn new(input: i32, power: powerType) -> Self { Self { input, power } }
 }
 pub struct Gamestate {
-    config      : config::GamemodeDefaults, // init state
+    config      : config::GamemodeDefaults, 
+    settings    : config::Gamestate,
     state       : Gamemode,                         // curr game state
 
     pub bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
@@ -87,10 +88,10 @@ impl Gamestate {
         bcTx        : broadcast::Sender<SilEvent>,
         mut waRx    : watch::Receiver<Gamemode>,
         sdToken     : CancellationToken,
-        config      : config::GamemodeDefaults,
+        config      : config::Config,
     ) -> Self {
         let mut state = *waRx.borrow_and_update();
-        let interval = Self::calculateInterval(&config, state);
+        let interval = Self::calculateInterval(&config.gamemodeDefaults, state);
 
         let mut instance = Self {
             state       : state,
@@ -102,7 +103,8 @@ impl Gamestate {
             sdToken     : sdToken.clone(),
             gmToken     : sdToken.child_token(),
 
-            config      : config,
+            config      : config.gamemodeDefaults,
+            settings    : config.gamestate,
 
             voteMap     : HashMap::new(),
             pendingVote : -1,

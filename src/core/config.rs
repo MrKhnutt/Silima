@@ -27,17 +27,22 @@ pub struct Paths {
 
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
-pub struct ServerOptions {
-    pub ms_input        : u64,
-    pub voting_period   : u64,
+pub struct Gamestate {
     pub poll_actions    : usize,
+    pub ms_input        : usize,
+    pub govern_session_length : usize,
+}
+
+#[derive(serde::Deserialize, Serialize, Clone)]
+#[serde(rename_all = "kebab-case")]
+pub struct ServerOptions {
+    pub voting_period   : u64,
 
     pub votable                 : bool,
     pub vote_active             : bool,
     
     pub fractional_session      : bool,
     pub fractional_length       : f64,
-    pub govern_session_length   : u64,
 
     pub polling         : bool,
     pub paused          : bool,
@@ -65,6 +70,7 @@ pub struct Config {
     pub administration  : AdminOptions,
     pub svg             : SVG,
     pub paths           : Paths,
+    pub gamestate       : Gamestate,
     #[serde(rename = "gamemode-defaults")]
     pub gamemodeDefaults: GamemodeDefaults,
 }
