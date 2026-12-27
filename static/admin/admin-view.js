@@ -8,8 +8,7 @@ const descriptions = {
     Hegemony: "Random selection weighted by squared vote counts.",
     Heterodoxy: "Select the least popular input with at least one vote.",
     Polyarchy: "Random selection weighted inversely by vote count.",
-    Isocracy: "Adjust each student's voting power based on their previous success.",
-    Meritocracy: "Earn input opportunities through typing exercises."
+    Isocracy: "Adjust each student's voting power based on their previous success."
 };
 const buttons = ["B", "Y", "Select", "Start", "Up", "Down", "Left", "Right", "A", "X", "L", "R"];
 
@@ -23,6 +22,8 @@ export class AdminView {
         this.periodDirty = false;
         this.logCount = 0;
         this.noticeTimer = null;
+        this.students = null;
+        this.studentSort = { key: "id", direction: 1 };
         this.selectedMode = $("mode-select");
         this.periodInput = $("period-input");
 
@@ -39,6 +40,16 @@ export class AdminView {
 
         document.querySelectorAll("[data-view]").forEach(button => {
             button.addEventListener("click", () => this.openSection(button.dataset.view));
+        });
+        document.querySelectorAll("[data-sort]").forEach(button => {
+            button.addEventListener("click", () => {
+                const key = button.dataset.sort;
+                this.studentSort = {
+                    key,
+                    direction: this.studentSort.key === key ? -this.studentSort.direction : 1
+                };
+                this.renderStudents(this.students);
+            });
         });
         this.selectedMode.addEventListener("change", () => {
             this.modeDirty = true;
@@ -92,11 +103,10 @@ export class AdminView {
             this.modeDirty = false;
             this.periodDirty = false;
             this.lastActiveMode = null;
-            for (const id of ["student-count", "hud-mode", "hud-period", "last-input", "emulation-input",
+            for (const id of ["student-count", "hud-mode", "hud-period", "emulation-input",
                 "hold-duration", "cfg-initial", "cfg-poll-actions", "cfg-hold", "cfg-polling"]) text(id, "—");
             text("student-caption", "Awaiting server");
             text("mode-caption", "Awaiting server");
-            text("input-caption", "Awaiting input");
             this.renderStudents(null);
             this.renderPoll([]);
         }
@@ -128,7 +138,7 @@ export class AdminView {
     }
 
     resumeMode() {
-        if (this.lastActiveMode !== null) return this.lastActiveMode;
+        if (this.modes.has(this.lastActiveMode)) return this.lastActiveMode;
         const selected = Number(this.selectedMode.value);
         if (this.selectedMode.value !== "" && this.modes.get(selected) !== "Paused") return selected;
         return null;
@@ -181,21 +191,45 @@ export class AdminView {
     }
 
     renderStudents(voters) {
+        this.students = voters;
+        const { key, direction } = this.studentSort;
+        document.querySelectorAll("[data-sort]").forEach(button => {
+            const header = button.closest("th");
+            if (button.dataset.sort === key) {
+                header.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
+            } else {
+                header.removeAttribute("aria-sort");
+            }
+        });
+
         const rows = document.createDocumentFragment();
         if (!voters?.length) {
             const row = document.createElement("tr");
             const cell = document.createElement("td");
-            cell.colSpan = 2;
+            cell.colSpan = 4;
             cell.className = "empty-state";
             cell.textContent = voters ? "No students connected." : "Awaiting server state.";
             row.append(cell);
             rows.append(row);
         } else {
-            for (const voter of voters) {
+            const sorted = [...voters].sort((a, b) => {
+                const x = a[key];
+                const y = b[key];
+                // Empty names stay at the bottom in either direction.
+                const xEmpty = x == null || x === "";
+                const yEmpty = y == null || y === "";
+                if (xEmpty !== yEmpty) return xEmpty ? 1 : -1;
+                if (xEmpty && yEmpty) return a.id - b.id;
+                const order = (key === "id" || key === "power")
+                    ? Number(x) - Number(y)
+                    : String(x).localeCompare(String(y), undefined, { sensitivity: "base" });
+                return direction * order || a.id - b.id;
+            });
+            for (const voter of sorted) {
                 const row = document.createElement("tr");
-                for (const value of [voter.id, voter.power]) {
+                for (const value of [voter.id, voter.registeredName, voter.screenName, voter.power]) {
                     const cell = document.createElement("td");
-                    cell.textContent = String(value);
+                    cell.textContent = value == null ? "" : String(value);
                     row.append(cell);
                 }
                 rows.append(row);
@@ -206,9 +240,7 @@ export class AdminView {
 
     renderInput(value) {
         if (typeof value !== "string") return;
-        text("last-input", value.toUpperCase());
         text("emulation-input", value.toUpperCase());
-        text("input-caption", "Selected for RetroArch");
     }
 
     renderPoll(votes) {

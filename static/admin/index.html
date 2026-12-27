@@ -23,33 +23,36 @@
     </header>
 
     <main class="dashboard">
-        <div class="dashboard-heading">
-            <div><p class="section-label">Session</p><h1>Classroom control</h1></div>
-            <button id="pause-toggle" class="button primary" disabled>Pause session</button>
-        </div>
+        <div class="session-overview">
+            <section class="poll-card" aria-labelledby="poll-title">
+                <div class="poll-heading">
+                    <h2 id="poll-title">Input poll</h2>
+                    <span id="poll-status">Awaiting results</span>
+                </div>
+                <div id="poll-list" class="poll-list"><p class="empty-state">Results will appear after the next completed vote.</p></div>
+            </section>
 
-        <section class="hud" aria-label="Session status">
-            <article class="hud-card">
-                <p>Students connected</p>
-                <strong id="student-count">—</strong>
-                <span id="student-caption">Awaiting server</span>
-            </article>
-            <article class="hud-card">
-                <p>Gamemode</p>
-                <strong id="hud-mode" class="mode-value">—</strong>
-                <span id="mode-caption">Awaiting server</span>
-            </article>
-            <article class="hud-card">
-                <p>Voting period</p>
-                <strong id="hud-period">—</strong>
-                <span>Time between selections</span>
-            </article>
-            <article class="hud-card">
-                <p>Last selected input</p>
-                <strong id="last-input">—</strong>
-                <span id="input-caption">Awaiting input</span>
-            </article>
-        </section>
+            <section class="hud" aria-label="Session status">
+                <article class="hud-card">
+                    <p>Students connected</p>
+                    <strong id="student-count">—</strong>
+                    <span id="student-caption">Awaiting server</span>
+                </article>
+                <article class="hud-card">
+                    <p>Gamemode</p>
+                    <strong id="hud-mode" class="mode-value">—</strong>
+                    <span id="mode-caption">Awaiting server</span>
+                </article>
+                <article class="hud-card">
+                    <p>Voting period</p>
+                    <strong id="hud-period">—</strong>
+                </article>
+                <article class="hud-card control-card">
+                    <p>Session control</p>
+                    <button id="pause-toggle" class="button primary" disabled>Pause session</button>
+                </article>
+            </section>
+        </div>
 
         <div id="notice" class="notice" role="status" hidden></div>
 
@@ -83,14 +86,20 @@
                         </div>
                     </form>
 
-                    <div class="subheading"><h3>Latest poll</h3><span id="poll-status">Awaiting results</span></div>
-                    <div id="poll-list" class="poll-list"><p class="empty-state">Results will appear after the next completed vote.</p></div>
                 </section>
 
                 <section class="view-panel" id="students" aria-labelledby="students-title" hidden>
                     <div class="view-heading"><h2 id="students-title">Students</h2><p>Server-side voter registry.</p></div>
                     <div class="table-wrap">
-                        <table><thead><tr><th scope="col">Client ID</th><th scope="col">Voting power</th></tr></thead><tbody id="student-list"><tr><td colspan="2" class="empty-state">Awaiting server state.</td></tr></tbody></table>
+                        <table class="student-table">
+                            <thead><tr>
+                                <th scope="col" aria-sort="ascending"><button type="button" data-sort="id">Client ID</button></th>
+                                <th scope="col"><button type="button" data-sort="registeredName">Registered name</button></th>
+                                <th scope="col"><button type="button" data-sort="screenName">Screen name</button></th>
+                                <th scope="col"><button type="button" data-sort="power">Voting power</button></th>
+                            </tr></thead>
+                            <tbody id="student-list"><tr><td colspan="4" class="empty-state">Awaiting server state.</td></tr></tbody>
+                        </table>
                     </div>
                 </section>
 

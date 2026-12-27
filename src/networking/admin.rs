@@ -101,7 +101,9 @@ pub async fn handleClient(
                         None
                     }
                     Some("vote-state") => {
-                        let mode = value.and_then(Value::as_u64).and_then(Gamemode::fromId);
+                        let mode = value.and_then(Value::as_u64)
+                            .and_then(Gamemode::fromId)
+                            .filter(|mode| *mode != Gamemode::Meritocracy);
                         match (mode, &waTx) {
                             (Some(mode), Some(WatchEndpoint::Sender(tx))) => {
                                 if tx.send(mode).is_ok() {

@@ -54,7 +54,10 @@ pub fn passwordResponse(status: bool) -> std::string::String {
 }
 
 pub fn gamemodesPackage() -> std::string::String {
-    let modes: Vec<_> = crate::core::events::Gamemode::iter()
+    use crate::core::events::Gamemode;
+    let modes: Vec<_> = Gamemode::iter()
+        // Reserved until the typing trainer is implemented.
+        .filter(|mode| *mode != Gamemode::Meritocracy)
         .map(|mode| serde_json::json!({
             "id" : mode as u16,
             "name" : format!("{mode:?}"),
