@@ -97,7 +97,7 @@ impl LoggingService {
             result = self.logRx.recv() => {
                 if let Some(entry) = result {
                     writer.write_all(self.seraializeEntry(entry).as_bytes()).await?;
-                };
+                } else { break; };
             }
             _ = self.flush.tick() => {
                 writer.flush().await?;
