@@ -45,7 +45,6 @@ pub struct ServerOptions {
     pub fractional_length       : f64,
 
     pub polling         : bool,
-    pub paused          : bool,
 }
 
 #[derive(serde::Deserialize, Serialize, Clone)]
@@ -181,7 +180,7 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
             Err(e) => { 
                 return Err(SilError {  
                     code: ErrorCode::YAMLConfig.into(), 
-                    description: "YAML config error".into(), 
+                    description: format!("YAML config error: {e}").into(), 
                     source: Some(Box::new(e)),
                 })
             }
