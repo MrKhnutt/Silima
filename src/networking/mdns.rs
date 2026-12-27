@@ -87,7 +87,7 @@ pub fn mdnsService(
     let service_type = "_silima._tcp.local.";
     let properties = [
         ("version", SILIMA_BUILD_VER),
-        ("role", "test"),
+        ("role", &format!("{:?}", instance_type)),
     ];
 
     let my_service = match ServiceInfo::new(
