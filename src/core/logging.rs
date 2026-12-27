@@ -118,6 +118,6 @@ impl LoggingService {
         self.scribe().await
     }
     pub fn seraializeEntry(&self, entry: LogEntry) -> String {
-        serde_json::to_string(&entry).unwrap()
+        format!("{}\n", serde_json::to_string(&entry).unwrap())
     }
 }
