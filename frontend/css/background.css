@@ -1,3 +1,7 @@
+/*
+ * Decorative controller background. Fixed positioning and disabled pointer events keep the
+ * pattern from intercepting controller interactions.
+ */
 .animated-background {
     position: fixed;
     inset: 0;
@@ -8,6 +12,10 @@
     /* width: 100%; */
 }
 
+/*
+ * Outer rotation is supplied by background.js; the grid animates within this rotated coordinate
+ * system.
+ */
 .grid-angle {
     position: absolute;
     top: 50%;
@@ -15,6 +23,10 @@
     transform: rotate(var(--rotation, 17deg));
 }
 
+/*
+ * Tile size controls the JavaScript-generated grid dimensions. The script also supplies pattern
+ * width, height, and scroll duration.
+ */
 .icon-grid {
     --tile-size: 275px;
     --scroll-speed: 1s;
@@ -35,6 +47,7 @@
         animation: grid-scroll var(--scroll-speed) linear infinite;
 }
 
+/* Each row contains a repeatable fixed-size sequence of icons. */
 .icon-row {
     display: flex;
     flex: none;
@@ -57,7 +70,7 @@
     opacity: 0.75;
 }
 
-/* The Icon images themselves */
+/* Scale the SVG images uniformly; initial rotations are assigned by background.js. */
 .icon > * {
     width: 100px;
     height: 100px;
@@ -72,7 +85,7 @@
     animation: icon-spin 30s linear infinite;
 }
 
-/* Move each row horizontally by one tile */
+/* Translate the grid diagonally by one complete repeat pattern to loop the animation. */
 @keyframes grid-scroll {
     from {
         transform: 
@@ -102,6 +115,10 @@
     }
 } */
 
+/*
+ * Suppress individual icon rotation and row animation for reduced-motion users. The parent grid
+ * animation is not disabled by this rule.
+ */
 @media (prefers-reduced-motion: reduce) {
     .icon-row,
     .icon > * {
@@ -109,6 +126,10 @@
     }
 }
 
+/*
+ * Fixed branding/menu layer above the decorative grid. background.js derives its complementary
+ * hue.
+ */
 .menubar {
     position: fixed;
     top: 0;

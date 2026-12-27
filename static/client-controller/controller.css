@@ -1,3 +1,7 @@
+/*
+ * Student controller layout. The controller body anchors the positioned button groups;
+ * data-input bindings are defined in controller.js.
+ */
 * {
     box-sizing: border-box;
 }
@@ -70,6 +74,10 @@ body {
    D-Pad
 -------------------------------- */
 
+/*
+ * Three-by-three layout leaves the middle cell decorative; the four surrounding buttons
+ * represent directions.
+ */
 .dpad {
     position: absolute;
     left: 90px;
@@ -180,6 +188,7 @@ body {
    Face buttons
 -------------------------------- */
 
+/* Diamond arrangement of the A, B, X, and Y buttons. */
 .face-buttons {
     position: absolute;
 
@@ -255,6 +264,7 @@ button:hover {
    Smaller screens
 -------------------------------- */
 
+/* Scale the controller on narrower screens without altering the underlying button layout. */
 @media (max-width: 700px) {
 
     .controller {
@@ -293,6 +303,7 @@ button:hover {
     gap: 8px;
 }
 
+/* WebSocket connection state classes are set by controller.js. */
 #status-light {
     width: 10px;
     height: 10px;

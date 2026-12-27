@@ -1,5 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
+<!--
+    Student controller page. Shared scripts provide hashing, message serialization, animated
+    background, and version display; controller.js connects the controls to the session.
+-->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,6 +28,7 @@
 
 <body>
 
+<!-- Decorative background; background.js creates the icon grid and sets animation parameters. -->
 <div class="animated-background" aria-hidden="true">
     <header class="menubar">
         <img src="/media/logo/silimaLogoWhite.svg"></img>
@@ -33,10 +38,13 @@
     </div>
 </div>
 
+<!-- Server version and local client fingerprint are populated after the version message. -->
 <div class="silima-version"></div>
 
+<!-- Interactive controller. Each data-input value must match a callback key in controller.js. -->
 <main class="controller">
 
+    <!-- Live WebSocket state and current server host are updated by the controller script. -->
     <section class="connection-status" aria-live="polite">
         <div>
             <span id="status-light"></span>

@@ -1,3 +1,8 @@
+/*
+ * Administrator dashboard theme and layout tokens. The shared side width and gap align the HUD
+ * with the explorer, while the menu and overview heights reserve the remaining space for the
+ * workspace.
+ */
 :root {
     color-scheme: dark;
     --bg: #101723;
@@ -16,6 +21,7 @@
     --panel-gap: 12px;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
+/* Base element behavior, native form controls, focus indication, and hidden panels. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); }
@@ -25,6 +31,10 @@ button:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allo
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #8bbef5; outline-offset: 3px; }
 a { color: #adcfff; text-underline-offset: 3px; }
 p, h1, h2, h3 { margin: 0; }
+/*
+ * Header, branding, student-controller link, and connection status colors. Data-status comes
+ * from AdminView.
+ */
 .menubar { height: var(--menu-height); padding: 0 max(24px, calc((100vw - 1320px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--border); background: #111b2b; }
 .brand, .menubar-actions, .connection { display: flex; align-items: center; gap: 14px; }
 .brand img { width: 126px; max-height: 38px; object-fit: contain; }
@@ -37,6 +47,7 @@ p, h1, h2, h3 { margin: 0; }
 .status-light { width: 9px; height: 9px; border-radius: 50%; background: #db8a8a; }
 [data-status="online"] .status-light { background: #74d59d; }
 [data-status="connecting"] .status-light { background: #e2c079; }
+/* Viewport-height dashboard; minimum height allows overflow on unusually short screens. */
 .dashboard {
     max-width: 1368px;
     height: calc(100dvh - var(--menu-height));
@@ -50,6 +61,7 @@ p, h1, h2, h3 { margin: 0; }
 .section-label { font-size: 12px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: .09em; }
 h2 { font-size: 24px; letter-spacing: -.025em; }
 h3 { font-size: 16px; }
+/* Top row: live poll on the left and a matching-width two-by-two status HUD on the right. */
 .session-overview {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--side-width);
@@ -104,6 +116,7 @@ h3 { font-size: 16px; }
 .hud-card .mode-value { font-size: clamp(17px, 1.7vw, 22px); }
 .hud-card span { color: var(--muted); font-size: 11px; line-height: 1.2; }
 .control-card button { width: 100%; min-height: 34px; padding: 6px 8px; font-size: 13px; }
+/* Shared command button variants, including destructive shutdown actions. */
 .button { border: 1px solid transparent; padding: 10px 16px; border-radius: 7px; font-weight: 650; color: var(--text); min-height: 42px; white-space: nowrap; }
 .primary { background: var(--accent); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
@@ -111,6 +124,10 @@ h3 { font-size: 16px; }
 .secondary:hover:not(:disabled) { background: #304156; }
 .danger { background: #38232c; color: #ffc0c0; border-color: #80505b; }
 .danger:hover:not(:disabled) { background: #542b35; }
+/*
+ * The workspace fills the remaining dashboard height. The explorer and view share a grid row but
+ * scroll independently.
+ */
 .workspace {
     flex: 1 1 0;
     min-height: 300px;
@@ -121,16 +138,19 @@ h3 { font-size: 16px; }
     align-items: stretch;
     gap: var(--panel-gap);
 }
+/* Navigation state is reflected by aria-current; the scroll gutter prevents layout shifts. */
 .explorer { grid-area: explorer; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 10px 10px; }
 .explorer .section-label { margin: 0 10px 12px; flex: 0 0 auto; }
 .explorer button { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); padding: 13px 12px; border: 1px solid transparent; background: transparent; border-radius: 6px; text-align: left; font-size: 14px; }
 .explorer button[aria-current="page"] { background: var(--surface); border-color: var(--border); color: var(--text); box-shadow: inset 3px 0 var(--accent-hover); font-weight: 650; }
 .explorer button:hover { background: var(--surface); color: var(--text); }
+/* Clip the outer view while letting the selected panel scroll within its bounds. */
 .view { grid-area: view; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
 .view-panel { min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 24px; }
 .view-heading { margin-bottom: 20px; }
 .view-heading p { color: var(--muted); font-size: 14px; margin-top: 6px; }
 .heading-row { display: flex; gap: 16px; align-items: start; justify-content: space-between; }
+/* Governance form rows keep descriptions separate from their input controls and apply actions. */
 .setting { display: flex; gap: 20px; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding: 20px 0; }
 .setting-description label { font-weight: 650; font-size: 15px; }
 .setting-description p, .hint { margin-top: 5px; font-size: 13px; color: var(--muted); line-height: 1.55; }
@@ -139,6 +159,10 @@ input, select { background: #111a26; color: var(--text); border: 1px solid var(-
 select { width: 190px; }
 .number-field { display: flex; align-items: center; gap: 7px; color: var(--muted); }
 .number-field input { width: 123px; }
+/*
+ * Scroll poll results within the fixed overview height. AdminView sets bar widths and marks the
+ * selected result.
+ */
 .poll-list { display: grid; align-content: start; gap: 10px; overflow-y: auto; min-height: 0; flex: 1 1 auto; scrollbar-gutter: stable; }
 .poll-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 46px; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; font-size: 13px; }
 .poll-track { height: 9px; border-radius: 5px; background: #303d4e; overflow: hidden; }
@@ -147,6 +171,7 @@ select { width: 190px; }
 .poll-row.selected .poll-name { font-weight: 700; }
 .poll-count { text-align: right; }
 .empty-state { padding: 20px 0; color: var(--muted); font-size: 14px; }
+/* Allow horizontal scrolling for the voter table; aria-sort controls the visual sort indicators. */
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
@@ -170,21 +195,27 @@ th { color: var(--muted); font-weight: 550; }
 .student-table th[aria-sort="descending"] button::after { content: "↓"; color: var(--text); opacity: 1; }
 .student-table th[aria-sort] button { color: var(--text); }
 .student-table td { overflow-wrap: anywhere; }
+/* Reusable definition-list layout for emulation, networking, configuration, and about details. */
 .details { margin: 0 0 18px; }
 .details div { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--border); }
 dt { color: var(--muted); font-size: 14px; }
 dd { margin: 0; font-weight: 550; overflow-wrap: anywhere; }
+/* Fixed temporary notification with error styling selected by a data attribute. */
 .notice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 7px; background: #27384a; border: 1px solid #4a6281; font-size: 14px; box-shadow: 0 5px 20px #0005; }
 .notice[data-error="true"] { background: #402b35; border-color: #87505c; }
+/* Compact diagnostics with fixed time and severity columns and wrapping message text. */
 .log-list { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
 .log-row { display: grid; grid-template-columns: 75px 65px minmax(0,1fr); gap: 9px; border-bottom: 1px solid var(--border); padding: 10px 5px; overflow-wrap: anywhere; }
 .log-time { color: var(--muted); }
 .log-level { color: #9ec7eb; }
 .log-row[data-level="warning"] .log-level { color: #edcb82; }
 .log-row[data-level="error"] .log-level, .log-row[data-level="critical"] .log-level { color: #ffacb4; }
+/* Separate destructive server shutdown controls from informational content. */
 .danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; }
 .danger-zone p { color: var(--muted); font-size: 13px; margin-top: 5px; }
+/* Keep the version footer outside the scrollable workspace. */
 footer { display: flex; justify-content: space-between; color: var(--muted); padding: 0 2px; font-size: 12px; flex: 0 0 auto; }
+/* Authentication dialog and backdrop; the form stays usable within a narrow viewport. */
 dialog { color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: min(420px, calc(100vw - 32px)); padding: 28px; }
 dialog::backdrop { background: rgba(8,13,20,.8); backdrop-filter: blur(4px); }
 dialog form { display: grid; gap: 12px; }
@@ -192,10 +223,15 @@ dialog form { display: grid; gap: 12px; }
 dialog p { color: var(--muted); font-size: 14px; }
 dialog label { font-size: 14px; font-weight: 600; }
 .login-error { color: #ffc0c0; min-height: 18px; }
+/* Medium-width layout: stack setting descriptions and actions to avoid overflow. */
 @media (max-width: 920px) {
     :root { --side-width: 290px; }
     .setting { align-items: start; flex-direction: column; gap: 12px; }
 }
+/*
+ * Narrow layout: stack the poll and HUD, move the explorer above the view, and constrain
+ * navigation height.
+ */
 @media (max-width: 640px) {
     :root { --menu-height: 60px; --overview-height: 366px; }
     .menubar { padding: 0 14px; }
