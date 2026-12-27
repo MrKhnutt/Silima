@@ -23,7 +23,7 @@ mod networking;
 mod core;
 
 use crate::{core::{
-    config::{Config, readYaml}, events::{Gamemode, Input, SilEvent},
+    config::{Config, readYaml}, events::{Gamemode, Input, SilEvent}, logging::LoggingService,
 }, emulation::retroarch::RetroArchService, networking::WatchEndpoint};
 use crate::core::config;
 use crate::networking::{
@@ -81,6 +81,12 @@ async fn main() {
     let (bcTx, _bcRx) = broadcast::channel(CAPACITY);
     // T is send, R is receive
     let (waTx, waRx) = watch::channel(config.gamemodeDefaults.initial_state.into());
+
+    // logging service
+    let (mut loggingService, logTx) = LoggingService::new(
+        &config.paths.saves,
+        sdToken.clone(),
+    ).await.expect("Unable to initialize logging");
 
     let (clTx, clSd) = (bcTx.clone(), sdToken.clone());
     let clientController =
@@ -194,9 +200,9 @@ async fn main() {
     let _ = tokio::join!(
         adminService,           // Admin served webpage
         clientService,          // Client Controller
-        // raControllerParser,     // Parser for Controller Echoing
         raService,
         gamestateService.selfGovern(),
-        adminCommandParser,     // Parser for Admin input? Redundant?
+        loggingService.run(),
+        adminCommandParser,
     );
 }
