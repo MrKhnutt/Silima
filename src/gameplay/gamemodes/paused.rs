@@ -8,8 +8,9 @@ use Gamemode::Paused as curr_state;
 
 pub(super) async fn governance(state: &mut Gamestate) {
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { tokio::select! {
-        _ = state.sdToken.cancelled() => {},
-        _ = state.waRx.changed() => {},
+        _ = state.sdToken.cancelled() => { break; }
+        _ = state.waRx.changed() => { break; }
+        _ = state.gmToken.cancelled() => { break; }
         result = state.bcRx.recv() => { match result {
                 Ok(event) => { 
                     if state.handleCommonEvent(&event) { continue; }
