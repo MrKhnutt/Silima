@@ -1,12 +1,10 @@
 use serde::{Deserialize, Serialize};
-use std::{path::Path, time::{Duration, SystemTime}};
+use std::{path::{Path, PathBuf}, time::{Duration, SystemTime}};
 
 use tokio::{
     fs::{self, OpenOptions}, io::{AsyncWriteExt, BufWriter}, sync::mpsc, time
 };
 use tokio_util::sync::CancellationToken;
-
-use crate::core::{config::Config, error::SilError};
 
 const FLUSH_INT: u64 = 1357;
 
@@ -38,7 +36,7 @@ pub struct LogEntry {
 }
 
 pub struct LoggingService {
-    writeLocation       : String,
+    writeLocation       : PathBuf,
 
     logRx   : mpsc::Receiver<LogEntry>,
 
@@ -48,25 +46,24 @@ pub struct LoggingService {
 }
 impl LoggingService {
     pub async fn new(
-        config: Config,
+        saveLocation: impl AsRef<Path>,
         sdToken: CancellationToken,
     ) -> Result<(Self, mpsc::Sender<LogEntry>), std::io::Error> {
-        let writeLocation = format!("{}/logs", config.paths.saves);
-        if !Path::new(&writeLocation).exists() {
-            fs::create_dir(writeLocation).await?;
-        } else if Path::new(&format!("{}/silima.log", &writeLocation)).exists() {
-            if Path::new(&format!("{}/silima.previous.log", &writeLocation)).exists() {
-                fs::remove_file(&format!("{}/silima.previous.log", &writeLocation)).await?;
+        let logDir = saveLocation.as_ref().join("logs");
+        let current = logDir.join("silima.log");
+        let previous = logDir.join("silima.previous.log");
+
+        fs::create_dir_all(&logDir).await?;
+        if fs::try_exists(&current).await? {
+            if fs::try_exists(&previous).await? {
+                fs::remove_file(&previous).await?;
             }
-            fs::rename(
-                &format!("{}/silima.log", &writeLocation),
-                &format!("{}/silima.previous.log", &writeLocation)
-            ).await?;
+            fs::rename(&current, &previous).await?;
         }
 
         let (tx, mut rx) = mpsc::channel::<LogEntry>(128);
         Ok((Self {
-            writeLocation: format!("{}/logs/silima.log", config.paths.saves),
+            writeLocation: current,
 
             logRx   : rx,
             sdToken,
