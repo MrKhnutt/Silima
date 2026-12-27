@@ -31,6 +31,14 @@ pub struct ServerOptions {
     pub ms_input        : u64,
     pub voting_period   : u64,
     pub poll_actions    : usize,
+
+    pub votable                 : bool,
+    pub vote_active             : bool,
+    
+    pub fractional_session      : bool,
+    pub fractional_length       : f64,
+    pub govern_session_length   : u64,
+
     pub polling         : bool,
     pub paused          : bool,
 }

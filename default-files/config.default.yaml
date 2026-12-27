@@ -24,9 +24,14 @@ paths:
     manifest: "manifest.json"
 
 server-defaults: &server-defaults
-  ms-input: 17
+  ms-input: 40          # press length
   voting-period: 2000
-  poll-actions: 4
+  poll-actions: 4       # displayed poll actions
+  votable: true         # able to select by clients
+  vote-active: true     # toggled by admin to be seen, subset of votable
+  fractional-session: false   # shorter than listed
+  fractional-length: 3        # divisor for govern session
+  govern-session-length: 300  # full time for govern session
   polling: true
   paused: false
 
@@ -37,7 +42,9 @@ gamemode-defaults:
   anarchy-defaults:
     <<: *server-defaults
     polling: false  # pending implementation of circular poll
-    voting-period: 8
+    voting-period: 50
+    fractional-length: 1.5
+    fractional-session: true
 
   pause-defaults:
     <<: *server-defaults
@@ -52,9 +59,11 @@ gamemode-defaults:
 
   heterodoxy-defaults:
     <<: *server-defaults
+    fractional-session: true
     
   polyarchy-defaults:
     <<: *server-defaults
+    fractional-session: true
 
   isocracy-defaults:
     <<: *server-defaults
