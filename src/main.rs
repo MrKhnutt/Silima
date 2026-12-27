@@ -271,12 +271,14 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
     // Name resolution through mDNS (IP-based connections remain available
     // if discovery cannot be initialized).
     let client_mdns = networking::mdns::mdnsService(
+        networking::mdns::InstanceType::Client,
         &config.administration.name,
         clientPort,
         sdToken.clone(),
         logTx.clone(),
     );
     let admin_mdns = networking::mdns::mdnsService(
+        networking::mdns::InstanceType::Admin,
         &config.administration.name,
         adminPort,
         sdToken.clone(),

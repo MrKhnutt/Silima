@@ -12,6 +12,12 @@ use crate::{SILIMA_BUILD_VER, core::{
     logging::{LogSender, LogEntry, Task, Severity},
 }};
 
+#[derive(Debug)]
+pub enum InstanceType {
+    Client,
+    Admin,
+}
+
 /// Owns a registered mDNS daemon and its asynchronous event monitor.
 pub struct MdnsService {
     /// Daemon managing the service advertisement.
@@ -52,7 +58,8 @@ pub async fn shutdownMdns(service: MdnsService, logTx: &LogSender) {
 ///
 /// Panics if invoked outside a Tokio runtime when spawning the monitor.
 pub fn mdnsService(
-    instance_name: &str,
+    instance_type: InstanceType,
+    host_name: &str,
     port: u16,
     token: CancellationToken,
     logTx: LogSender,
@@ -85,8 +92,8 @@ pub fn mdnsService(
 
     let my_service = match ServiceInfo::new(
         service_type,
-        instance_name,
-        &format!("silima-{}.local.", instance_name.to_lowercase()),
+        &format!("{}-{:?}", host_name, instance_type),
+        &format!("silima-{}.local.", host_name.to_lowercase()),
         "",
         port,
         // Borrow a slice spanning all the TXT property tuples. A slice carries a pointer and length
@@ -109,7 +116,7 @@ pub fn mdnsService(
         return None;
     }
     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::MdnsRegistration,
-        format!("mDNS registration requested for {instance_name} on port {port}"), None).emit(&logTx);
+        format!("mDNS registration requested for {host_name} on port {port}"), None).emit(&logTx);
 
     // Move the event receiver, token and logger into a scheduled async task. The returned
     // JoinHandle allows the caller to await monitor completion later.
