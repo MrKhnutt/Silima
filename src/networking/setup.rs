@@ -115,18 +115,21 @@ pub async fn handleClient(
                     if recvJson["type"] != "config-set" { continue; }
                     
                     let mut setConfig: Config = YamlReader().unwrap();
-                    // let mut setConfig: Config = match readYaml() {
-                    //     Ok(cfg) => { cfg }
-                    //     _ => {
-                    //         // alert client, generate new config, etc.
-                    //         // TODO
-                    //         continue;
-                    //     }
-                    // };
                     setConfig.administration.name   
                         = recvJson["room-name"].as_str().unwrap().to_owned();
                     setConfig.paths.saves           
                         = recvJson["save-location"].as_str().unwrap().to_owned();
+                    
+                    if (setConfig.paths.saves.contains("~/.config")) {
+                        if let Some(mut cfgPath) = dirs::config_dir() {
+                            setConfig.paths.saves = 
+                                setConfig.paths.saves
+                                .replace("~/.config/", "");
+                            cfgPath.push(setConfig.paths.saves);
+                            setConfig.paths.saves = cfgPath.to_str().unwrap().into();
+                        };
+                    }
+
                     setConfig.administration.password 
                         = networking::hashPassword(
                             recvJson["password"]
