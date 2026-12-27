@@ -4,6 +4,7 @@
 Silima is designed to operate entirely within a local area
 network (LAN). No internet connection, external cloud service,
 or third-party infrastructure is required for normal operation.
+Silima does not send telemetry to external services.
 
 \subsection{Network Ports}
 
@@ -12,23 +13,60 @@ Silima uses the following network ports and protocols:
 \begin{description}
     \item[TCP 42699:]
     HTTP and WebSocket service for student interfaces.
+    During first-time setup, this port is bound only to the
+    host's loopback address.
 
     \item[TCP 42614:]
     HTTP and WebSocket service for administrative interfaces.
 
     \item[UDP 55400:]
-    RetroArch Network RetroPad controller interface.
+    RetroArch Network RetroPad destination. Silima sends
+    controller packets to \texttt{127.0.0.1:55400} from an
+    ephemeral UDP source port on the host computer.
+
+    \item[UDP 5353:]
+    Multicast DNS (mDNS) service discovery on the local network.
+    This allows compatible devices to resolve the Silima host's
+    \texttt{.local} name without requiring an external DNS service.
 \end{description}
+
+After initial setup, the HTTP services listen on all IPv4
+interfaces. The RetroArch connection remains on the host's
+loopback interface.
+
+\subsection{Local Service Discovery}
+
+Silima registers its student and administrator services
+using mDNS. With a server name of \texttt{classroom}, the
+intended host name is \texttt{silima-classroom.local}.
+Student and administrative connections are distinguished
+by their respective TCP ports.
+
+mDNS availability depends on the operating system and local
+network policy. Networks that restrict local multicast traffic
+or isolate connected devices may prevent automatic discovery.
+Silima can still be accessed by the host's IP address where
+direct connections are permitted. Discovery failures are
+recorded in the local session log.
 
 \subsection{Data Privacy}
 
 Silima does not require students to provide names, email
 addresses, student identification numbers, or other
-personally identifying information.
+personally identifying information. Participants do not
+need external accounts.
 
-No telemetry or student metadata is intentionally collected
-or stored by the application. Gameplay inputs are transmitted
-to the locally hosted server for processing.
+The server assigns each connected participant a temporary
+numeric client identifier for the running session. This
+identifier is used to associate controller inputs and
+votes with a participant's connection. It is not intended
+to identify a student across sessions.
+
+Gameplay inputs are transmitted to the locally hosted
+server for processing. Certain session events, including
+client identifiers and aggregate voting outcomes, are
+recorded in local logs. See the Logging and Data Retention
+section for details.
 
 Some application resources may be cached by the student's
 web browser using standard browser caching mechanisms,
@@ -39,67 +77,52 @@ to the browser's normal caching and data removal policies.
 
 Silima currently uses HTTP and unencrypted WebSocket
 connections. HTTPS and encrypted WebSocket connections
-are not supported.
+are not supported by Silima's built-in server.
 
-As a result, network traffic is not encrypted in transit.
+As a result, network traffic is not encrypted in transit
+and may be intercepted or modified by devices with
+sufficient network access. The administrative interface
+uses password authentication, but this does not provide
+transport encryption.
+
 Silima should therefore be deployed only on networks where
 access to its services can be appropriately restricted.
-
 Network administrators may use existing firewall rules
-and network segmentation to control access to Silima's
-services.
+and network segmentation to control access.
 
 \subsection{Traffic Management}
 
-Silima implements client-side message rate limiting to
-reduce unnecessary network traffic.
-
-The current implementation restricts the browser client
-to approximately 45 outgoing application messages per
-second, or one message every 22 milliseconds.
+Silima implements client-side message pacing to reduce
+unnecessary network traffic. The browser retains one
+pending controller input and attempts to transmit it at
+an interval selected between approximately 66 and
+99 milliseconds, or roughly 10 to 15 application input
+messages per second when inputs are available.
 
 This restriction is implemented within the browser and
-can be bypassed by a user modifying the client or using
-a custom network client. It is intended to reduce
-unnecessary traffic during normal operation rather than
-provide protection against malicious network flooding.
-
+can be bypassed by a modified or custom client. It is
+intended to reduce ordinary traffic, not to provide
+protection against malicious network flooding. Server-side
+rate limiting and administrative rate limiting are
+not currently implemented.
 
 \subsection{Deployment Recommendations}
 
 Silima is intended for deployment on a trusted local area
-network (LAN), such as a school or classroom network.
-No internet connection is required for operation.
-
-Silima communicates with RetroArch through a local UDP
-connection on the host computer. This communication does
-not need to be exposed to other devices on the network.
-
-Student devices require access to TCP port 42699 to
-interact with the application. Administrative access
-is provided separately through TCP port 42614.
-
+network, such as a school or classroom network.
 Network administrators are encouraged to:
 \begin{itemize}
     \item Restrict administrative access to the host
           computer or other explicitly authorized devices.
     \item Allow student devices to access only the
-          client-facing service.
-    \item Avoid exposing Silima's services to the
-          public internet.
+          client-facing TCP 42699 service.
+    \item Keep RetroArch's UDP controller service on the
+          host computer; student devices do not need access.
+    \item Permit local mDNS discovery if consistent with
+          institutional network policy, or use direct IP
+          connections where appropriate.
+    \item Avoid exposing Silima's services to the public
+          internet.
     \item Use existing firewall rules and network
           segmentation where appropriate.
 \end{itemize}
-
-Silima currently uses unencrypted HTTP and WebSocket
-connections. The application does not request personal
-student information, and gameplay inputs primarily
-consist of simple controller commands.
-
-Although encryption is not currently implemented,
-administrators should be aware that network traffic
-may be intercepted or modified by devices with
-sufficient network access.
-
-Encrypted communication may be considered in future
-releases.

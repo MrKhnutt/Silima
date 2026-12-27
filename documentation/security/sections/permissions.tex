@@ -16,9 +16,16 @@ Silima does not:
 
 \subsection{Filesystem and Network Access}
 
-Silima requires read and write access to its application directory
-for managing configuration files, application resources, and locally
-generated assets.
+Silima requires read access to application resources and write
+access to its working directory for configuration management.
+The user-selected save directory must also permit creation of
+the logs subdirectory and writing, renaming, and removal of
+session log files. This directory may be outside of the
+application directory.
+
+The configuration file contains the administrator password
+verifier. The application directory, configuration backups,
+and log directory should be accessible only to authorized users.
 
 The application also requires access to its configured network ports
 to communicate with connected clients and RetroArch. Depending on
@@ -53,6 +60,9 @@ To uninstall Silima:
 \begin{enumerate}
     \item Terminate the running application.
     \item Delete the Silima application directory.
+    \item If the configured save directory is outside the
+          application directory, remove Silima's log files
+          separately if they are no longer needed.
     \item Optionally clear browser cache and site data associated
           with Silima on connected devices.
     \item Remove any firewall exceptions manually configured

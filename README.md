@@ -1,24 +1,43 @@
 # ![Alt text](./media/logo/silimaLogoWhite.svg)
 
-Silima is an open-source, self-hosted platform for collective networked gameplay. It lets groups of users connect through a browser, vote on or submit controller inputs, view shared gameplay, and interact with trivia and educational content while a host system runs and manages the played game.
+Silima is an open-source, self-hosted platform for collective networked gameplay. Groups of users connect through a browser and collectively control a game running on the host computer by submitting or voting on controller inputs. The host manages the session through a separate administrative interface and presents gameplay on a shared display. Browser-based gameplay streaming, trivia, and additional educational activities are planned features.
 
 > **Status:** Silima is currently being actively developed.
 
 ## Quick Start
 
+Silima requires RetroArch on the host computer and a web browser on each participating device. RetroArch must be configured to accept Network RetroPad input. Silima does not require installation or administrator privileges for normal use.
+
 ### Windows
+
 1. Download and extract the latest Windows release.
 2. Start RetroArch and enable the Network RetroPad.
-3. Run `silima.exe`.
-4. Open the address displayed by Silima on student devices connected to the same local network.
+3. Run `silima.exe` from the extracted application directory.
 
 ### Linux
+
 1. Download and extract the latest Linux release.
 2. Start RetroArch and enable the Network RetroPad.
-3. Run `./silima`.
-4. Open the address displayed by Silima on student devices connected to the same local network.
+3. Run `./silima` from the extracted application directory.
 
-Silima does not require installation or administrator privileges for normal use.
+### First-Time Setup
+
+On first launch, Silima opens a local setup page. Choose a server name, an administrator password, and a save directory. Silima uses these settings to generate its configuration and locate its session logs. The setup page is served on the host computer only.
+
+### Joining a Session
+
+After setup, Silima opens the student controller and administrative interface on the host. Student devices must be able to reach the host over the local network.
+
+| Interface | Address (example server name: `classroom`) |
+|---|---|
+| Student controller | `http://silima-classroom.local:42699` |
+| Administrator | `http://silima-classroom.local:42614` |
+
+These names use local mDNS discovery. If the network or a device does not support mDNS, use the host IP addresses displayed in Silima's terminal instead, with the same ports.
+
+Sign in to the administrator interface with the password established during setup. The dashboard displays connected voters, the active gamemode, input polling results, session configuration, and recent server messages. The administrator can change the gamemode, adjust voting intervals, pause or resume collective inputs, and shut down the session. Pausing Silima suspends collective input transmission; it does not pause RetroArch itself.
+
+Persistent settings are managed in `config.yaml`. See the [Configuration Reference](CONFIGURATION.md) for details.
 
 ## ToDo List
 
@@ -163,11 +182,17 @@ Silima does not require installation or administrator privileges for normal use.
 
 ## Features
 
-- Browser-based game controller
+- Browser-based game controller with per-user voting
 - Real-time communication using WebSockets
-- Vote-based input aggregation
+- Implemented gamemodes: Anarchy (interval-based), Democracy, Heterodoxy, Sortition, and Paused
+- Authenticated administration dashboard with live session state, voter registry, and poll reporting
+- Configurable voting intervals and RetroArch button hold duration
+- Local mDNS service discovery, with direct IP connections as an alternative
+- Structured, local session logs with current and previous session retention
 - RetroArch network controller integration
 - Teacher keyboard control remains available
+
+See the ToDo List above for features under development.
 
 ## Technologies Used
 
@@ -180,13 +205,15 @@ Silima does not require installation or administrator privileges for normal use.
 
 ## Security
 
-Silima is designed to operate entirely within a local network without requiring internet access, administrator privileges, or the collection of student information. Communication currently uses unencrypted HTTP and WebSocket connections, and administrative authentication is still under development. Network administrators should restrict access to the administrative interface accordingly.
+Silima is designed to operate within a local network without requiring internet access, administrator privileges, student accounts, or personally identifying student information. Administrative commands require password authentication. Communication uses unencrypted HTTP and WebSocket connections, however, so the administrator interface should be restricted to trusted devices. Local session logs contain temporary client IDs, connection events, voting outcomes, errors, and administrative activity; Silima does not transmit these logs to an external service. See [SECURITY.md](SECURITY.md) and the Information Security Reference for deployment and data retention details.
 
 ## Documentation
 
-Documentation is currently in development. For now, see this README and the source comments for setup and implementation details.
-
-For information about network activity, software dependencies, permissions, and known security limitations, see the Silima Information Security Reference. For information regarding game broadcasting, publisher policies, and copyright considerations, see the Game Content Usage and Copyright Reference.
+- [Configuration Reference](CONFIGURATION.md): setup, YAML settings, gamemode defaults, and log locations.
+- [Security Overview](SECURITY.md): network activity, authentication, and local data retention.
+- [Accessibility Statement](ACCESSIBILITY.md): current accessibility status and development roadmap.
+- **Silima Information Security Reference** (`Silima-Information-Security-Reference.pdf` in releases): detailed deployment and security information for institutional IT reviewers. [LaTeX source](https://github.com/MrKhnutt/Silima/tree/main/documentation/security).
+- **Game Content Usage and Copyright Reference** (`Silima-Game-Content-Usage.pdf` in releases): intended gameplay broadcasting functionality, publisher policies, and copyright considerations. [LaTeX source](https://github.com/MrKhnutt/Silima/tree/main/documentation/fair-use).
 
 ## License
 

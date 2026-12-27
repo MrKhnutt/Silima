@@ -2,48 +2,67 @@
 
 ## Application
 
-Silima is an open-source, self-hosted platform for collective networked gameplay. It lets groups of users connect through a browser, vote on or submit controller inputs, view shared gameplay, and interact with trivia and educational content while a host system runs and manages the played game.
+Silima is an open-source, self-hosted platform for collective networked gameplay. It allows groups of users to connect through a browser and collectively control a game running on the host computer. An administrator manages the session through a separate interface. Browser-based gameplay streaming and additional educational features are under development.
 
-Source:
-https://github.com/MrKhnutt/Silima
+Source: https://github.com/MrKhnutt/Silima
 
-License:
-GPLv3
+License: GPLv3
 
 ## Network Activity
 
-Silima operates primarily over the local network.
+Silima is designed to operate over the local network. No internet connection or cloud service is required, and Silima does not send telemetry to external services.
 
-- HTTP/WebSocket: student and administrator interfaces
-    - TCP 42699: Client Service
-    - TCP 42614: Administrative Service
-    - UDP 55400: RetroArch Network RetroPad
-- No cloud service required
-- No telemetry
-- No student information is transmitted outside the local network
-- No student information is requested or required for participation
+| Protocol | Port | Purpose |
+|---|---:|---|
+| TCP (HTTP / WebSocket) | 42699 | Student interface; first-time setup binds to loopback only |
+| TCP (HTTP / WebSocket) | 42614 | Administrator interface |
+| UDP | 55400 | RetroArch Network RetroPad destination on the host's loopback address |
+| UDP (mDNS) | 5353 | Local multicast service discovery |
+
+The student and administrator services listen on all IPv4 interfaces after first-time setup. Network administrators should allow student devices to reach only TCP 42699 and restrict TCP 42614 to the host and authorized administrative devices. UDP 55400 does not need to be exposed to student devices. mDNS is optional for direct IP connections and may be restricted by network policy.
+
+## Administrative Access
+
+Administrative WebSocket commands require password authentication. The administrator password is established during first-time setup and stored in `config.yaml` as an Argon2 password verifier derived from a client-generated SHA-256 digest. More than one connection may authenticate using the shared password.
+
+HTTP and WebSocket connections are unencrypted. The digest sent during authentication is a reusable credential, not a substitute for transport encryption. Authentication attempts are not currently rate-limited. Restrict access to the administrative service and do not expose Silima directly to the public internet.
+
+## Local Data and Logging
+
+Students are not required to provide names, email addresses, student identification numbers, or external accounts. Silima assigns temporary numeric client IDs for each running session.
+
+The application writes structured logs to the configured save directory:
+
+- `logs/silima.log` — current session
+- `logs/silima.previous.log` — previous session
+
+Entries include timestamps, service/task, severity, numeric code, description, and an optional error source. They may contain temporary client IDs, connection and disconnection events, aggregate voting outcomes, controller input transmissions, errors, and administrative activity. Individual valid student submissions and raw login payloads are not intentionally logged. Passwords and authentication hashes are not intentionally recorded in session logs.
+
+At startup, the current log is rotated to the previous log, replacing the older previous log. Logs are stored locally; Silima does not transmit them to external services. The host should restrict access to the save directory and configuration files and review logs for potentially sensitive information before sharing them.
 
 ## Permissions
 
-Silima does not require administrator privileges.
+Silima does not require administrator privileges. The running user must be able to read application resources, write `config.yaml` in the application working directory, and create and write files in the configured save directory.
 
 Silima does not:
-- install system services
-- modify startup settings
-- inject code into other applications
-- install browser extensions
+
+- install system services;
+- modify startup settings;
+- inject code into other applications;
+- install browser extensions.
+
+To remove Silima, terminate it and delete the application directory. If the configured save directory is elsewhere, remove its Silima log files separately if they are no longer needed. Remove any manually configured firewall exceptions where applicable.
 
 ## External Software
 
-RetroArch is currently used separately for game execution. An internet browser, such as Firefox or Google Chrome, is required to access the application.
+RetroArch is used separately for game execution. A standard web browser is required to access the application. Neither RetroArch nor a browser needs internet access for normal Silima operation.
 
 ## Release Verification
 
-Version:
-TODO
+Release archives are available from the [GitHub Releases page](https://github.com/MrKhnutt/Silima/releases). The packaged Silima Information Security Reference includes autogenerated release information identifying the version, source commit, and build date. Standalone SHA-256 release checksums and code signing are planned; do not interpret the build's internal source and client hashes as release verification checksums.
 
-SHA-256:
-TODO
+## Reporting Security Issues
 
-Source commit:
-TODO
+Potential vulnerabilities may be reported through the repository's [security reporting page](https://github.com/MrKhnutt/Silima/security), where private reporting is available, or through an appropriate private channel. Avoid publishing sensitive vulnerability details, passwords, configuration files containing password verifiers, or unredacted session logs.
+
+For additional detail, see the Silima Information Security Reference (`Silima-Information-Security-Reference.pdf`, included with releases). The [LaTeX source](https://github.com/MrKhnutt/Silima/tree/main/documentation/security) is available in the repository.

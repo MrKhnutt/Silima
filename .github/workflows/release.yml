@@ -126,6 +126,13 @@ jobs:
           if (Test-Path SECURITY.md) {
             Copy-Item SECURITY.md package/
           }
+          if (Test-Path CONFIGURATION.md) {
+            Copy-Item CONFIGURATION.md package/
+          }
+          if (Test-Path default-files/config.default.yaml) {
+            New-Item -ItemType Directory -Path package/default-files
+            Copy-Item default-files/config.default.yaml package/default-files/
+          }
           if (Test-Path LICENSE) {
             Copy-Item LICENSE package/
           }
@@ -162,6 +169,11 @@ jobs:
           [ -d frontend ] && cp -r frontend package/
           [ -f README.md ] && cp README.md package/
           [ -f SECURITY.md ] && cp SECURITY.md package/
+          [ -f CONFIGURATION.md ] && cp CONFIGURATION.md package/
+          if [ -f default-files/config.default.yaml ]; then
+            mkdir -p package/default-files
+            cp default-files/config.default.yaml package/default-files/
+          fi
           [ -f LICENSE ] && cp LICENSE package/
           [ -f ACCESSIBILITY.md ] && cp ACCESSIBILITY.md package/
 

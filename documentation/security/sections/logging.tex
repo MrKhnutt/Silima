@@ -1,0 +1,72 @@
+\Needspace{8\baselineskip}
+\section{Logging and Data Retention}
+
+Silima writes structured session logs locally on the host
+computer. The host selects a save directory during
+first-time setup, stored as \texttt{paths.saves} in the
+application configuration.
+
+\subsection{Recorded Information}
+
+Each log entry contains a timestamp, the task or service
+responsible for the event, severity, a numeric event code,
+a description, and an optional error source.
+
+Recorded events include:
+\begin{itemize}
+    \item Application startup, shutdown, and service errors.
+    \item Client connection and disconnection activity,
+          associated with temporary numeric client identifiers.
+    \item Gamemode and voting period changes, aggregate
+          voting outcomes, and selected controller inputs.
+    \item Administrative authentication outcomes and commands.
+    \item RetroArch input transmissions and networking or
+          service discovery errors.
+\end{itemize}
+
+Routine individual valid student input submissions are not
+intentionally recorded. Passwords, authentication hashes,
+and raw authentication messages are not intentionally
+written to session logs. Error descriptions may nevertheless
+contain technical information about the local environment.
+
+\subsection{Storage and Retention}
+
+Logs are stored as newline-delimited JSON in two files
+relative to the configured save directory:
+
+\begin{description}
+    \item[\texttt{logs/silima.log}:]
+    Current application session.
+
+    \item[\texttt{logs/silima.previous.log}:]
+    Previous application session.
+\end{description}
+
+When the next session begins, the current log is rotated
+to the previous log and any older previous log is removed.
+Retention is therefore based on application sessions,
+not a fixed number of days. Files are not automatically
+removed when the application closes.
+
+Silima does not transmit these logs to external services.
+The host should ensure that the directory is writable by
+the application and accessible only to authorized individuals,
+in accordance with institutional data retention policies.
+Logs should be reviewed and redacted as appropriate before
+they are provided with a support request.
+
+\subsection{Logging Limitations}
+
+The logging service writes entries asynchronously and
+flushes buffered data periodically and during normal
+shutdown. If the logging channel is unavailable or full,
+affected entries fall back to terminal output rather than
+blocking gameplay. Unexpected process termination or
+filesystem failures can result in incomplete logs.
+
+The administrative dashboard's live message pane is
+distinct from the persistent session logs. It should not
+be treated as a complete audit trail, and the log files
+are diagnostic records rather than tamper-resistant
+security audit records.
