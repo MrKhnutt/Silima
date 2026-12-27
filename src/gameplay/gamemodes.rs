@@ -41,7 +41,12 @@ use std::{collections::HashMap, hash::Hash, time::Duration};
 use tokio::{sync::{broadcast, watch}, time::{self, Interval}};
 use tokio_util::sync::CancellationToken;
 
-use crate::core::{config::{self, GamemodeDefaults, ServerOptions}, events::{Gamemode, SilEvent}};
+use crate::core::{
+    config::{self, GamemodeDefaults, ServerOptions},
+    events::{Gamemode, SilEvent},
+    error::ErrorCode,
+    logging::{LogSender, LogEntry, Task, Severity},
+};
 
 use u32 as powerType;
 
@@ -72,6 +77,7 @@ pub struct Gamestate {
     pub bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
     pub bcRx        : broadcast::Receiver<SilEvent>,//
     pub waRx        : watch::Receiver<Gamemode>,    // watch channel
+    logTx           : LogSender,
 
     pub sdToken     : CancellationToken,            // application token
     pub gmToken     : CancellationToken,            // gamestate token
@@ -89,6 +95,7 @@ impl Gamestate {
         mut waRx    : watch::Receiver<Gamemode>,
         sdToken     : CancellationToken,
         config      : config::Config,
+        logTx       : LogSender,
     ) -> Self {
         let mut state = *waRx.borrow_and_update();
         let interval = Self::calculateInterval(&config.gamemodeDefaults, state);
@@ -99,6 +106,7 @@ impl Gamestate {
             bcTx        : bcTx.clone(),
             bcRx        : bcTx.subscribe(),
             waRx,
+            logTx,
 
             sdToken     : sdToken.clone(),
             gmToken     : sdToken.child_token(),
@@ -119,7 +127,12 @@ impl Gamestate {
     // pub fn set_state()
     pub async fn selfGovern (&mut self) {
         while !self.sdToken.is_cancelled() {
-            if self.waRx.has_changed().is_err() { break; }  // something has gone horribly wrong
+            if self.waRx.has_changed().is_err() {
+                LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::ServiceFailed,
+                    "Gamemode watch channel closed", None).emit(&self.logTx);
+                self.sdToken.cancel();
+                break;
+            }
 
             self.state = *self.waRx.borrow_and_update();
 
@@ -127,6 +140,8 @@ impl Gamestate {
         }
 
         self.gmToken.cancel();
+        LogEntry::new(Task::Gameplay, Severity::Info, ErrorCode::ServiceStopped,
+            "Gameplay service stopped", None).emit(&self.logTx);
     }
     async fn selfGovernance(&mut self) {
         if self.sdToken.is_cancelled() { return; }
@@ -138,7 +153,8 @@ impl Gamestate {
         self.clearVotes();
         self.publishAdminState();
 
-        // log state change TODO
+        LogEntry::new(Task::Gameplay, Severity::Info, ErrorCode::GamemodeChanged,
+            format!("Gamemode set to {:?}", self.state), None).emit(&self.logTx);
         
         match self.state {
             Gamemode::Anarchy       => anarchy::governance(self).await,

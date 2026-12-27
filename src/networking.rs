@@ -18,7 +18,11 @@ use argon2::{
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 
-use crate::core::events::{Gamemode, MessageType, SilEvent};
+use crate::core::{
+    events::{Gamemode, MessageType, SilEvent},
+    error::ErrorCode,
+    logging::{LogSender, LogEntry, Task, Severity},
+};
 // use serde_json::{Value};
 
 pub enum WatchEndpoint {
@@ -33,6 +37,7 @@ pub async fn websocketHandler<FN, FUT>(
     bcTx    : broadcast::Sender<SilEvent>,
     token   : CancellationToken,
     handles : FN,
+    logTx   : LogSender,
     watchOption : Option<WatchEndpoint>
 ) -> Response 
     where
@@ -40,9 +45,12 @@ pub async fn websocketHandler<FN, FUT>(
             WebSocket,
             CancellationToken,
             broadcast::Sender<SilEvent>,
+            LogSender,
             Option<WatchEndpoint>
 ) -> FUT + Send + 'static, 
      FUT: Future<Output = ()> + Send + 'static, {
+    LogEntry::new(Task::Networking, Severity::Info, ErrorCode::ConnectionRequested,
+        "WebSocket connection requested", None).emit(&logTx);
     bcTx.send(SilEvent::ServerMessage(MessageType::Info("Connection Request Received".to_string())));
     // HTTP request
     ws.on_upgrade(move |ws: WebSocket| {
@@ -50,6 +58,7 @@ pub async fn websocketHandler<FN, FUT>(
             ws,         // websocket
             token,      // cancellation token
             bcTx,       // broadcast channel
+            logTx,      // logging channel
             watchOption
         )
     })

@@ -24,6 +24,7 @@ use crate::{
             ServerError,
             SilEvent,
         },
+        logging::{LogSender, LogEntry, Task, Severity},
     }, networking::protocol,
 };
 use crate::emulation::button::Button;
@@ -36,6 +37,7 @@ pub struct RetroArchService {
     bcRx        : broadcast::Receiver<SilEvent>,
 
     config      : config::Config,
+    logTx       : LogSender,
 
     token       : CancellationToken
 }
@@ -47,47 +49,63 @@ impl RetroArchService {
         udpAddress  : String,
         bcTx        : broadcast::Sender<SilEvent>,
         token       : CancellationToken,
-        config      : config::Config
-    ) -> Self {
+        config      : config::Config,
+        logTx       : LogSender,
+    ) -> Result<Self, SilError> {
         // create comms channels
-        let mut bcRx = bcTx.subscribe();
+        let bcRx = bcTx.subscribe();
         let socket = Self::SOCKET;
 
-        // TODO propogate error using result
-        Self {
+        let udpSocket = UdpSocket::bind(format!("{}:{}", udpIP, socket))
+            .await.map_err(|e| SilError {
+                code: ErrorCode::UdpBindFailed.into(),
+                description: "Failed to bind RetroArch UDP socket".into(),
+                source: Some(Box::new(e)),
+            })?;
+
+        Ok(Self {
             udpAddress,
-            udpSocket : 
-                UdpSocket::bind(format!("{}:{}", udpIP, socket))
-                    .await
-                    .expect("failed to bind UDP socket"),
+            udpSocket,
             bcTx,
             bcRx,
-
             config,
             token,
-        }
+            logTx,
+        })
         
     }
     pub async fn run(mut self) {
+        LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::ServiceStarted,
+            format!("RetroArch service targeting {}", self.udpAddress), None).emit(&self.logTx);
         loop { tokio::select! {
             result = self.bcRx.recv() => {
                 match result {
                     Ok(SilEvent::SelectedInput(button)) => {
                         if let Err(e) = self.sendInput(button).await {
-                            // TODO log error
+                            LogEntry::fromError(Task::Emulation, Severity::Error, e).emit(&self.logTx);
                         } else {
-                            // TODO log info
+                            LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::InputTransmitted,
+                                format!("Transmitted RetroArch input {}", button.asStr()), None).emit(&self.logTx);
                         }
                     }
                     Ok(_) => {}
-                    Err(e) => {
-                        // TODO handle error
+                    Err(broadcast::error::RecvError::Lagged(count)) => {
+                        LogEntry::new(Task::Emulation, Severity::Warning, ErrorCode::NetworkLagged,
+                            format!("RetroArch missed {count} broadcast messages"), None).emit(&self.logTx);
+                    }
+                    Err(broadcast::error::RecvError::Closed) => {
+                        LogEntry::new(Task::Emulation, Severity::Error, ErrorCode::ServiceFailed,
+                            "RetroArch broadcast channel closed", None).emit(&self.logTx);
+                        self.token.cancel();
+                        break;
                     }
                 }
             }
             _ = self.token.cancelled() => { break; }
         }}
-    } 
+        LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::ServiceStopped,
+            "RetroArch service stopped", None).emit(&self.logTx);
+    }
     pub async fn sendInput(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         self.press(button).await?;
         time::sleep(Duration::from_millis(self.config.gamestate.ms_input)).await;

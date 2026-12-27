@@ -50,7 +50,8 @@ pub(super) async fn governance(state: &mut Gamestate) {
                     if state.handleCommonEvent(&event) { continue; }
                     match event {
                         SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
-                            if period <= 0 { continue; } // TODO log error
+                            state.logVotePeriod(period);
+                            if period == 0 { continue; }
                             state.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
                                 format!("{curr_state:?} polling period updated to {}", period))
                             ));
@@ -61,14 +62,11 @@ pub(super) async fn governance(state: &mut Gamestate) {
                         _ =>{}
                 }}
                 Err(broadcast::error::RecvError::Lagged(count)) => {
-                    SilError{
-                        code: ErrorCode::MissedMessages.forGamemode(curr_state),
-                        description: format!("Missed {count} broadcast messages").into(),
-                        source: None,
-                    };
-                    eprintln!("Missed {count} broadcast messages");
+                    state.logMissedMessages(count);
                 }
                 Err(broadcast::error::RecvError::Closed) => {
+                    state.logClosedBroadcast();
+                    state.sdToken.cancel();
                     break;
                 }
             }}

@@ -1,14 +1,19 @@
-use serde::{Deserialize, Serialize};
-use std::{alloc::System, path::{Path, PathBuf}, time::{Duration, SystemTime}};
+use serde::Serialize;
+use std::{io, path::Path, time::{Duration, SystemTime}};
 
 use tokio::{
     fs::{self, OpenOptions}, io::{AsyncWriteExt, BufWriter}, sync::mpsc, time
 };
 use tokio_util::sync::CancellationToken;
 
-const FLUSH_INT: u64 = 1357;
+use super::error::{ErrorCode, SilError};
 
-#[derive(Debug, Serialize)]
+const FLUSH_INT: u64 = 1357;
+const CAPACITY: usize = 2048;
+
+pub type LogSender = mpsc::Sender<LogEntry>;
+
+#[derive(Debug, Clone, Copy, Serialize)]
 pub enum Task {
     Startup,
     Logging,
@@ -18,7 +23,7 @@ pub enum Task {
     Gameplay,
     Networking,
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize)]
 pub enum Severity {
     Info,
     Warning,
@@ -37,33 +42,49 @@ pub struct LogEntry {
 impl LogEntry {
     pub fn new(
         task: Task,
-        severity : Severity,
-        code: u16,
-        description: String,
-        source: Option<String>
+        severity: Severity,
+        code: impl Into<u16>,
+        description: impl Into<String>,
+        source: Option<String>,
     ) -> Self { Self {
         timestamp: SystemTime::now(),
         task,
         severity,
-        code,
-        description,
+        code: code.into(),
+        description: description.into(),
         source,
     }}
+
+    pub fn fromError(task: Task, severity: Severity, error: SilError) -> Self {
+        Self::new(
+            task, severity, error.code, error.description.into_owned(),
+            error.source.map(|source| source.to_string()),
+        )
+    }
+
+    /// Send without blocking input handling or governance on disk I/O.
+    /// If the logger cannot accept the entry, retain a console diagnostic.
+    pub fn emit(self, logTx: &LogSender) {
+        if let Err(error) = logTx.try_send(self) {
+            eprintln!("Logging channel {}: {:?}", match &error {
+                mpsc::error::TrySendError::Full(_) => "full",
+                mpsc::error::TrySendError::Closed(_) => "closed",
+            }, error.into_inner());
+        }
+    }
 }
+
 pub struct LoggingService {
-    writeLocation       : PathBuf,
-
+    writer  : BufWriter<fs::File>,
     logRx   : mpsc::Receiver<LogEntry>,
-
     flush   : time::Interval,
-
     sdToken : CancellationToken,
 }
 impl LoggingService {
     pub async fn new(
         saveLocation: impl AsRef<Path>,
         sdToken: CancellationToken,
-    ) -> Result<(Self, mpsc::Sender<LogEntry>), std::io::Error> {
+    ) -> Result<(Self, LogSender), io::Error> {
         let logDir = saveLocation.as_ref().join("logs");
         let current = logDir.join("silima.log");
         let previous = logDir.join("silima.previous.log");
@@ -76,48 +97,61 @@ impl LoggingService {
             fs::rename(&current, &previous).await?;
         }
 
-        let (tx, mut rx) = mpsc::channel::<LogEntry>(128);
-        Ok((Self {
-            writeLocation: current,
-
-            logRx   : rx,
-            sdToken,
-            flush   : time::interval(Duration::from_millis(FLUSH_INT)),
-        }, tx))
-    }
-    async fn scribe(&mut self) -> Result<(), std::io::Error> {
-        let mut file = OpenOptions::new()
+        let file = OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&self.writeLocation)
+            .open(&current)
             .await?;
-        let mut writer = BufWriter::new(file);
 
-        loop { tokio::select! {
-            result = self.logRx.recv() => {
-                if let Some(entry) = result {
-                    writer.write_all(self.seraializeEntry(entry).as_bytes()).await?;
-                } else { break; };
-            }
-            _ = self.flush.tick() => {
-                writer.flush().await?;
-            }
-            
-            _ = self.sdToken.cancelled() => { break; }
-        }}
-        self.logRx.close();
+        let (tx, rx) = mpsc::channel(CAPACITY);
+        Ok((Self {
+            writer: BufWriter::new(file),
+            logRx: rx,
+            sdToken,
+            flush: time::interval(Duration::from_millis(FLUSH_INT)),
+        }, tx))
+    }
 
-        while let Some(entry) = self.logRx.recv().await {
-            writer.write_all(self.seraializeEntry(entry).as_bytes()).await?;
+    async fn writeEntry(&mut self, entry: LogEntry) -> Result<(), io::Error> {
+        let mut line = serde_json::to_string(&entry).map_err(io::Error::other)?;
+        line.push('\n');
+        self.writer.write_all(line.as_bytes()).await?;
+
+        // High-frequency gameplay information belongs in the file, not the terminal.
+        match entry.severity {
+            Severity::Info if entry.code == ErrorCode::InputTransmitted as u16
+                || entry.code == ErrorCode::SessionStarted as u16
+                || (600..=689).contains(&entry.code) => {}
+            Severity::Info => println!("{}", entry.description),
+            _ => eprintln!("[{:?} {}] {}{}", entry.severity, entry.code,
+                entry.description, entry.source.as_ref()
+                    .map(|s| format!(": {s}")).unwrap_or_default()),
         }
-
-        writer.flush().await?;
         Ok(())
     }
-    pub async fn run(&mut self) -> Result<(), std::io::Error> {
-        self.scribe().await
-    }
-    pub fn seraializeEntry(&self, entry: LogEntry) -> String {
-        format!("{}\n", serde_json::to_string(&entry).unwrap())
+
+    pub async fn run(&mut self) -> Result<(), io::Error> {
+        loop { tokio::select! {
+            result = self.logRx.recv() => {
+                match result {
+                    Some(entry) => self.writeEntry(entry).await?,
+                    None => break,
+                }
+            }
+            _ = self.flush.tick() => {
+                self.writer.flush().await?;
+            }
+            _ = self.sdToken.cancelled() => { break; }
+        }}
+
+        // Stop accepting new entries and finish all queued writes.
+        self.logRx.close();
+        while let Some(entry) = self.logRx.recv().await {
+            self.writeEntry(entry).await?;
+        }
+        self.writeEntry(LogEntry::new(Task::Logging, Severity::Info, ErrorCode::ServiceStopped,
+            "Logging service stopped", None)).await?;
+        self.writer.flush().await?;
+        Ok(())
     }
 }

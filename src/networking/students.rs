@@ -13,7 +13,11 @@ use std::sync::atomic::Ordering;
 use super::protocol;
 use crate::emulation::button::Button;
 
-use crate::{core::events::{Input, MessageType}, networking::WatchEndpoint};
+use crate::{core::{
+    events::{Input, MessageType},
+    error::ErrorCode,
+    logging::{LogSender, LogEntry, Task, Severity},
+}, networking::WatchEndpoint};
 use crate::{
     ATOMIC_ID, 
     SILIMA_BUILD_JS_HASH, 
@@ -29,6 +33,7 @@ pub async fn handleClient(
     socket: WebSocket, 
     token   : CancellationToken,
     bcTx    : broadcast::Sender<SilEvent>,
+    logTx   : LogSender,
     _wa     : Option<WatchEndpoint>
 ){
     let userID = ATOMIC_ID.fetch_add(1, Ordering::Relaxed);
@@ -39,20 +44,26 @@ pub async fn handleClient(
         mut wsReceiver    // Messages FROM the student
     ) = socket.split();
 
-    // establish websocket
-    loop {
-        match wsSender.send(Message::Text(protocol::assignUserID(userID).into())).await {
-            Ok(_) => { break; }
-            Err(_) => {
-                // TODO, limit to x attempts before dropping connection
-                // TODO log error
-            }
-    }};
-    let _ = wsSender.send(Message::Text(protocol::sendVersion().into())).await;
-    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-        format!("Client {userID} connected")
-        .to_string())));
-    bcTx.send(SilEvent::ClientConnected(userID));
+    // Establish websocket; a failed send is not recoverable by retrying
+    // indefinitely on the same connection.
+    for package in [protocol::assignUserID(userID), protocol::sendVersion()] {
+        let result = tokio::select! {
+            _ = token.cancelled() => return,
+            result = wsSender.send(Message::Text(package.into())) => result,
+        };
+        if let Err(e) = result {
+            LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::WebsocketError,
+                format!("Failed to initialize client {userID}"), Some(e.to_string())).emit(&logTx);
+            return;
+        }
+    }
+    LogEntry::new(Task::Networking, Severity::Info, ErrorCode::ClientConnected,
+        format!("Client {userID} connected"), None).emit(&logTx);
+    let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+        format!("Client {userID} connected"))));
+    let _ = bcTx.send(SilEvent::ClientConnected(userID));
+
+    let mut versionWarning = false;
 
     // begin process loop
     loop{ tokio::select! {
@@ -62,7 +73,9 @@ pub async fn handleClient(
                 Some(Ok(Message::Text(text))) => {
                     let recvJson: Value = match serde_json::from_str(&text) {
                         Ok(text)    => { text }
-                        Err(_)      => {
+                        Err(e)      => {
+                            LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::InvalidClientMessage,
+                                format!("Input received from {userID} could not be recognized"), Some(e.to_string())).emit(&logTx);
                             // received input could not be recognized
                             bcTx.send(SilEvent::ClientMessage(userID, MessageType::Warning(
                                 format!("Input received from {userID} could not be recognized")
@@ -70,12 +83,11 @@ pub async fn handleClient(
                             continue;
                         }
                     };
-                    bcTx.send(SilEvent::ClientMessage(userID, MessageType::Info(
-                        format!("Received a {} from {}", recvJson["type"], userID)
-                        .to_string())));
-
                     let recvHash = recvJson["hash"].as_str().unwrap_or("");
-                    if SILIMA_BUILD_JS_HASH != recvHash {
+                    if SILIMA_BUILD_JS_HASH != recvHash && !versionWarning {
+                        versionWarning = true;
+                        LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::ClientVersionMismatch,
+                            format!("Console {userID} is out of date"), None).emit(&logTx);
                         // TODO, inform user client is out of date and dc
                         bcTx.send(SilEvent::ClientMessage(userID, MessageType::Warning(
                             format!("Console {userID} is out of date")
@@ -86,10 +98,6 @@ pub async fn handleClient(
                     // match type of received information and process
                     let error = match recvJson["type"].as_str() {
                         Some("input") => {
-                            // TODO create/implement shared state architecture for channel
-                            bcTx.send(SilEvent::ClientMessage(userID, MessageType::Info(
-                                format!("sending {}", recvJson["value"])
-                                .to_string())));
                             let _ = bcTx.send(SilEvent::Input(Input{
                                 clientId : userID,
                                 input    : recvJson["value"]
@@ -100,22 +108,20 @@ pub async fn handleClient(
                             Ok("Ok")
                         }
                         // other input goes here...
-                        Some(unknown) => {
-                            let e = format!("Unrecognized type '{unknown} from {userID}");
-                            bcTx.send(SilEvent::ClientMessage(userID, MessageType::Error(e.clone())));
-                            Err(e.to_string())
+                        Some(_) => {
+                            let e = format!("Unrecognized message type from client {userID}");
+                            Err(e)
                         }
                         None =>{
                             let e = format!("No type decoded from client {userID}");
-                            bcTx.send(SilEvent::ClientMessage(userID, MessageType::Error(e.clone())));
-                            Err(e.to_string())
+                            Err(e)
                         }
                     };
                     match error {
                         Ok(_) => {}
                         Err(e) => {
-                            // println!("mpsc failed: {e}");
-                            // let _ = bcTx.send(SilEvent::ClientError(userID, e));
+                            LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::InvalidClientMessage,
+                                e.clone(), None).emit(&logTx);
                             let _ = bcTx.send(SilEvent::ClientMessage(userID, MessageType::Error(e)));
                         }
                     }
@@ -126,9 +132,11 @@ pub async fn handleClient(
                 }
 
                 // Any other result
-                Some(Ok(msg)) => { 
-                    // println!("Unexpected message from {userID}"); 
-                    // let _ = bcTx.send(SilEvent::ClientError(userID, "Unexpected message".to_string()));
+                Some(Ok(msg)) => {
+                    // Ping and pong are normal websocket control frames.
+                    if matches!(msg, Message::Ping(_) | Message::Pong(_)) { continue; }
+                    LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::InvalidClientMessage,
+                        format!("Unexpected message from {userID}"), None).emit(&logTx);
                     bcTx.send(SilEvent::ClientMessage(
                         userID, 
                         MessageType::Warning(format!("Unexpected message from {userID}")))
@@ -136,8 +144,8 @@ pub async fn handleClient(
                     // break;
                 }
                 Some(Err(error)) => {
-                    // println!("WebSocket error: {error} from {userID}");
-                    // let _ = bcTx.send(SilEvent::ClientError(userID, error.to_string()));
+                    LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::WebsocketError,
+                        format!("WebSocket error from client {userID}"), Some(error.to_string())).emit(&logTx);
                     bcTx.send(SilEvent::ClientMessage(
                         userID, 
                         MessageType::Error(format!("WebSocket error: {error} from {userID}")))
@@ -147,12 +155,17 @@ pub async fn handleClient(
                 None => { break; }
             }
         }
-        Ok(result) = bcRx.recv() => {
+        result = bcRx.recv() => {
             match result {
-                SilEvent::ShutdownSignal(_)             => {
+                Ok(SilEvent::ShutdownSignal(_)) => {
                     token.cancel();
                     break;
                 }
+                Err(broadcast::error::RecvError::Lagged(count)) => {
+                    LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::NetworkLagged,
+                        format!("Client {userID} missed {count} broadcast messages"), None).emit(&logTx);
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
                 _ => {}
             }
         }
@@ -161,5 +174,7 @@ pub async fn handleClient(
             break;
         }
     }}
-    bcTx.send(SilEvent::ClientDisconnected(userID));
+    LogEntry::new(Task::Networking, Severity::Info, ErrorCode::ClientDisconnected,
+        format!("Client {userID} disconnected"), None).emit(&logTx);
+    let _ = bcTx.send(SilEvent::ClientDisconnected(userID));
 }

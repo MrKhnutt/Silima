@@ -1,6 +1,10 @@
 use std::{cmp::Reverse, collections::HashMap};
 
-use crate::{core::events::{AdminAction, Gamemode, MessageType, SilEvent}, emulation::button::Button, gameplay::gamemodes::Vote, networking::protocol};
+use crate::{core::{
+    events::{AdminAction, Gamemode, MessageType, SilEvent},
+    error::ErrorCode,
+    logging::{LogEntry, Task, Severity},
+}, emulation::button::Button, gameplay::gamemodes::Vote, networking::protocol};
 
 use super::Gamestate;
 
@@ -13,20 +17,23 @@ impl Gamestate {
     pub(super) fn removeVoter(&mut self, uid: u16) {
         // Remove voter
         if let None = self.voteMap.remove(&uid) {
-            // TODO log error of trying to remove user who does not exist?
+            LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::UnknownVoter,
+                format!("Attempted to remove unknown voter {uid}"), None).emit(&self.logTx);
         }
     }
 
     pub(super) fn castVote(&mut self, uid: u16, input: Button) {
         if input == Button::Invalid {
-            // TODO log error
+            LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::InputInvalid,
+                format!("Invalid button from voter {uid}"), None).emit(&self.logTx);
             return;
         }
         // Update voter
         if let Some(vote) = self.voteMap.get_mut(&uid) {
             vote.input = input as i32;
         } else {
-            // TODO log error
+            LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::UnknownVoter,
+                format!("Vote from unknown voter {uid}"), None).emit(&self.logTx);
         }
     }
 
@@ -62,7 +69,8 @@ impl Gamestate {
     pub(super) fn publishPoll(&mut self, winningId: i32) {
         let voteCount = self.countVotes();
         let Some(&winningCount) = voteCount.get(&winningId) else {
-            // TODO log error
+            LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::NoAction.forGamemode(self.state),
+                format!("Selected input {winningId} not present in vote count"), None).emit(&self.logTx);
             return;
         };
         // Place selected input first, then sort remaining inputs by popularity
@@ -73,9 +81,10 @@ impl Gamestate {
 
         v.truncate(pollcount);
 
-        let _ = self.bcTx.send(SilEvent::ServerMessage(
-            MessageType::Info(format!("Voted {} at {} times", winningId, winningCount))
-        ));
+        let description = format!("Voted {} at {} times", winningId, winningCount);
+        LogEntry::new(Task::Gameplay, Severity::Info, ErrorCode::VoteCast.forGamemode(self.state),
+            description.clone(), None).emit(&self.logTx);
+        let _ = self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(description)));
 
         // Send polling statistics
         match protocol::createPollingJson(v) {
@@ -84,13 +93,15 @@ impl Gamestate {
                     SilEvent::PollUpdate(json.to_string())
                 );
             },
-            Err(e) => println!("{e}"),
+            Err(e) => LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::PollSerializeFailed,
+                "Failed to serialize poll", Some(e.to_string())).emit(&self.logTx),
         }
     }
     pub(super) fn submitInput(&mut self, winningId: i32) {
-        self.bcTx.send(SilEvent::SelectedInput(
-                Button::from(winningId as u8)
-            ));
+        if let Err(e) = self.bcTx.send(SilEvent::SelectedInput(Button::from(winningId as u8))) {
+            LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::ServiceFailed,
+                "Failed to publish selected input", Some(e.to_string())).emit(&self.logTx);
+        }
     }
     pub(super) fn if_idle(&mut self) -> bool {
         if self.voteMap.is_empty() {
@@ -131,6 +142,26 @@ impl Gamestate {
         let _ = self.bcTx.send(SilEvent::AdminSnapshot(
             protocol::adminMessage("admin-state", snapshot)
         ));
+    }
+
+    pub(super) fn logVotePeriod(&self, period: usize) {
+        if period == 0 {
+            LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::InvalidVotePeriod,
+                "Rejected zero voting period", None).emit(&self.logTx);
+        } else {
+            LogEntry::new(Task::Gameplay, Severity::Info, ErrorCode::PollingUpdated.forGamemode(self.state),
+                format!("{:?} polling period updated to {period}", self.state), None).emit(&self.logTx);
+        }
+    }
+
+    pub(super) fn logMissedMessages(&self, count: u64) {
+        LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::MissedMessages.forGamemode(self.state),
+            format!("{:?} missed {count} broadcast messages", self.state), None).emit(&self.logTx);
+    }
+
+    pub(super) fn logClosedBroadcast(&self) {
+        LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::RecvClosed.forGamemode(self.state),
+            format!("{:?} broadcast channel closed", self.state), None).emit(&self.logTx);
     }
 
     pub(super) fn handleCommonEvent(&mut self, event: &SilEvent) -> bool {
