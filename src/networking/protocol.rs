@@ -66,3 +66,14 @@ pub fn gamemodesPackage() -> std::string::String {
         value: modes
     }).unwrap()
 }
+
+
+
+// Server-to-administrator messages never include credentials.
+pub(crate) fn adminMessage<T: Serialize>(kind: &str, value: T) -> String {
+    serde_json::to_string(&JsonPackage {
+        r#type: kind,
+        msg: "",
+        value,
+    }).expect("admin message is serializable")
+}

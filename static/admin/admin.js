@@ -1,400 +1,139 @@
-// const listeners = {
-//     a: pressA,
-//     b: pressB,
-//     x: pressX,
-//     y: pressY,
-//     start: pressStart,
-//     select: pressSelect,
-//     l: pressL,
-//     r: pressR,
-//     up: pressUp,
-//     left: pressLeft,
-//     down: pressDown,
-//     right: pressRight,
-// };
+import { AdminView } from "./admin-view.js";
 
-const wsProtocol = window.location.protocol === "https:" ? "wss" : "ws";
-const socket = new WebSocket(`${wsProtocol}://${window.location.host}/ws`);
+const $ = id => document.getElementById(id);
+const view = new AdminView();
+const login = $("password-dialog");
+const password = $("admin-password");
+const error = $("password-error");
+const unlock = $("unlock");
+const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+let socket;
+let authenticated = false;
+let reconnectTimer;
+let refreshTimer;
+let shuttingDown = false;
 
-console.log("Page:", window.location.href);
+function send(type, value) {
+    if (socket?.readyState !== WebSocket.OPEN || (!authenticated && type !== "password-request")) {
+        view.notice("The administrator connection is not available.", true);
+        return false;
+    }
+    socket.send(JSON.stringify({ type, value }));
+    return true;
+}
 
-/* =========================
-   DOM REFERENCES
-========================= */
+function openLogin(message = "") {
+    password.value = "";
+    error.textContent = message;
+    if (!login.open) login.showModal();
+}
 
-const serverStatusLight = document.getElementById("server-status-light");
-const serverStatusText = document.getElementById("server-status-text");
-
-const studentCount = document.getElementById("student-count");
-
-const retroarchStatusLight = document.getElementById("retroarch-status-light");
-const retroarchStatus = document.getElementById("retroarch-status");
-
-const websocketStatusLight = document.getElementById("websocket-status-light");
-const websocketStatus = document.getElementById("websocket-status");
-
-const votingStatusLight = document.getElementById("voting-status-light");
-const votingStatus = document.getElementById("voting-status");
-
-const currentPeriod = document.getElementById("current-period");
-const currentWinner = document.getElementById("current-winner");
-
-const toggleVoting = document.getElementById("toggle-voting");
-const setAnarchy = document.getElementById("set-anarchy");
-const setDemocracy = document.getElementById("set-democracy");
-const clearVotes = document.getElementById("clear-votes");
-
-const votingPeriod = document.getElementById("voting-period");
-const applyPeriod = document.getElementById("apply-period");
-
-const disconnectClients = document.getElementById("disconnect-clients");
-const shutdownServer = document.getElementById("shutdown-server");
-
-const passwordDialog = document.getElementById("password-dialog");
-const passwordForm   = document.getElementById("password-form");
-const passwordInput  = document.getElementById("admin-password");
-const passwordError  = document.getElementById("password-error");
-
-/* =========================
-   PAGE LOADER
-========================= */
-
-window.addEventListener("load", () => {
-
-    passwordDialog.showModal();
-});
-
-/* =========================
-   WEBSOCKET
-========================= */
-
-socket.addEventListener("open", () => {
-    setStatus(
-        serverStatusLight,
-        serverStatusText,
-        true,
-        "Server Online"
-    );
-
-    setStatus(
-        websocketStatusLight,
-        websocketStatus,
-        true,
-        "Connected"
-    );
-
-    sendMessage({
-        type: "admin_connected"
+function connect() {
+    if (shuttingDown) return;
+    clearTimeout(reconnectTimer);
+    view.setConnection("connecting", "Connecting");
+    unlock.disabled = true;
+    socket = new WebSocket(wsProtocol + "//" + location.host + "/ws");
+    socket.addEventListener("open", () => {
+        view.setConnection("online", "Connected");
+        unlock.disabled = false;
+        openLogin();
+        password.focus();
     });
-});
-
-socket.addEventListener("close", () => {
-    setStatus(
-        serverStatusLight,
-        serverStatusText,
-        false,
-        "Server Offline"
-    );
-
-    setStatus(
-        websocketStatusLight,
-        websocketStatus,
-        false,
-        "Disconnected"
-    );
-});
-
-socket.addEventListener("error", (error) => {
-    console.error("WebSocket error:", error);
-    setStatus(
-        websocketStatusLight,
-        websocketStatus,
-        false,
-        "Error"
-    );
-});
-
-socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    handleServerMessage(message);
-});
-
-
-/* =========================
-   SERVER MESSAGE HANDLER
-========================= */
-
-function handleServerMessage(message) {
-
-    switch (message.type) {
-        case "password-response":
-            if (Boolean(message.value)) {
-                passwordDialog.close();
-                passwordInput.value = "";
-                passwordError.textContent = "";
-            }
-            else {
-                passwordError.textContent = "Incorrect password.";
-                passwordInput.select();
-                console.log("incorrect password")
-            }
-            break;
-        default:
-            console.log("invalid message received: ", message.type);
+    socket.addEventListener("close", () => {
+        authenticated = false;
+        view.setAuthenticated(false);
+        view.setConnection("offline", shuttingDown ? "Server stopped" : "Disconnected");
+        clearInterval(refreshTimer);
+        unlock.disabled = true;
+        if (!shuttingDown) {
+            openLogin("Connection lost. Reconnecting…");
+            reconnectTimer = setTimeout(connect, 2000);
         }
+    });
+    socket.addEventListener("error", () => {
+        view.setConnection("offline", "Connection error");
+    });
+    socket.addEventListener("message", event => {
+        let message;
+        try { message = JSON.parse(event.data); }
+        catch { view.addLog("warning", "Unrecognized message from server."); return; }
+        if (!message || typeof message.type !== "string") return;
+        if (message.type === "password-response") {
+            unlock.disabled = false;
+            if (message.value === true) {
+                authenticated = true;
+                view.setAuthenticated(true);
+                password.value = "";
+                login.close();
+                send("request-state");
+                clearInterval(refreshTimer);
+                // Recover a lost state snapshot; commands and connection changes also request updates.
+                refreshTimer = setInterval(() => send("request-state"), 3000);
+            } else {
+                error.textContent = "Incorrect password or authentication unavailable.";
+                password.select();
+            }
+            return;
+        }
+        if (!authenticated) return;
+        switch (message.type) {
+            case "gamemodes": view.setModes(message.value); break;
+            case "admin-state": view.renderSnapshot(message.value); break;
+            case "selected-input": view.renderInput(message.value); break;
+            case "pollUpdate": view.renderPoll(message.value); break;
+            case "version": view.showVersion(message.value); break;
+            case "admin-log": view.addLog(message.value?.level, message.value?.message); break;
+            case "admin-error": view.notice(String(message.value), true); break;
+            default: break;
+        }
+    });
 }
 
-/* =========================
-   FULL STATE UPDATE
-========================= */
-
-// function updateFullState(state) {
-
-//     if (state.clientCount !== undefined) {
-//         studentCount.textContent = state.clientCount;
-//     }
-//     if (state.retroarchConnected !== undefined) {
-//         setStatus(
-//             retroarchStatusLight,
-//             retroarchStatus,
-//             state.retroarchConnected,
-//             state.retroarchConnected
-//                 ? "Connected"
-//                 : "Disconnected"
-//         );
-//     }
-
-//     if (state.votingActive !== undefined) {
-//         updateVotingStatus(state.votingActive);
-//     }
-//     if (state.period !== undefined) {
-//         currentPeriod.textContent = state.period;
-//         votingPeriod.value = state.period;
-//     }
-//     if (state.votes !== undefined) {
-//         updateVotes(state.votes);
-//     }
-//     if (state.winner !== undefined) {
-//         currentWinner.textContent = state.winner ?? "None";
-//     }
-// }
-
-
-/* =========================
-   VOTING DISPLAY
-========================= */
-
-// function updateVotes(votes) {
-
-//     const voteRows = document.querySelectorAll(".vote-row");
-//     let highestVote = 0;
-
-
-//     for (const row of voteRows) {
-
-//         const input = row.dataset.input;
-//         const count = votes[input] ?? 0;
-
-//         if (count > highestVote) {
-//             highestVote = count;
-//         }
-
-//         row.querySelector(".vote-count").textContent = count;
-//     }
-
-
-//     for (const row of voteRows) {
-
-//         const input = row.dataset.input;
-//         const count = votes[input] ?? 0;
-//         const bar = row.querySelector(".vote-bar");
-
-//         let percentage = 0;
-
-//         if (highestVote > 0) {
-//             percentage = (count / highestVote) * 100;
-//         }
-
-//         bar.style.width = `${percentage}%`;
-//     }
-// }
-
-
-/* =========================
-   STATUS HELPERS
-========================= */
-
-function setStatus(light, text, active, label) {
-
-    light.classList.remove(
-        "online",
-        "warning",
-        "offline"
-    );
-
-    if (active) {
-        light.classList.add("online");
-    }
-    else {
-        light.classList.add("offline");
-    }
-
-    text.textContent = label;
-}
-
-
-// function updateVotingStatus(active) {
-
-//     setStatus(
-//         votingStatusLight,
-//         votingStatus,
-//         active,
-//         active ? "Active" : "Paused"
-//     );
-
-//     toggleVoting.textContent =
-//         active
-//             ? "Pause Voting"
-//             : "Resume Voting";
-// }
-
-/* =========================
-   SEND MESSAGE
-========================= */
-
-function sendMessage(message) {
-
-    if (socket.readyState !== WebSocket.OPEN) {
-        console.warn("Cannot send: WebSocket is not open.");
-        return;
-    }
-
-    socket.send(JSON.stringify(message));
-}
-
-// /* =========================
-//    ADMIN CONTROLS
-// ========================= */
-
-setAnarchy.addEventListener("click", () => {
-    sendMessage({
-        type: "vote-state",
-        value: 0
-    });
-    document.getElementById("pause-state").setAttribute("hidden", "true");
-    document.getElementById("status-value").removeAttribute("hidden");
-    document.getElementById("status-value").innerHTML = "Anarchy";
-});
-setDemocracy.addEventListener("click", () => {
-    sendMessage({
-        type: "vote-state",
-        value: 1
-    });
-    document.getElementById("pause-state").setAttribute("hidden", "true");
-    document.getElementById("status-value").removeAttribute("hidden");
-    document.getElementById("status-value").innerHTML = "Democracy";
-});
-toggleVoting.addEventListener("click", () => {
-    sendMessage({
-        type: "vote-state",
-        value: 2
-    });
-    if (document.getElementById("pause-state").getAttribute("hidden") == "true") {
-        document.getElementById("status-value").setAttribute("hidden", "true");
-        document.getElementById("pause-state").removeAttribute("hidden");
-    } else {
-        document.getElementById("pause-state").setAttribute("hidden", "true");
-        document.getElementById("status-value").removeAttribute("hidden");
-    };
-});
-
-// clearVotes.addEventListener("click", () => {
-//     sendMessage({
-//         type: "clear_votes"
-//     });
-// });
-
-applyPeriod.addEventListener("click", () => {
-
-    const period = Number(votingPeriod.value);
-
-    if (!Number.isFinite(period) || period < 100) {
-        console.warn("Invalid voting period.");
-        return;
-    }
-
-    sendMessage({
-        type: "set-voting-period",
-        value: period
-    });
-});
-
-// disconnectClients.addEventListener("click", () => {
-
-//     sendMessage({
-//         type: "disconnect_clients"
-//     });
-// });
-
-shutdownServer.addEventListener("click", () => {
-
-    const confirmed =
-        window.confirm("Shut down the Silima server?");
-    if (!confirmed) {
-        return;
-    }
-    sendMessage({
-        type: "shutdown"
-    });
-});
-
-
-/* =========================
-   MANUAL CONTROLLER
-========================= */
-
-// const controllerButtons =
-//     document.querySelectorAll(".controller-button");
-
-// controllerButtons.forEach((button) => {
-//     button.addEventListener("click", () => {
-//         const input = button.dataset.input;
-//         sendMessage({
-//             type: "manual_input",
-//             input: input
-//         });
-//     });
-// });
-
-/* =========================
-    PASSWORD
-========================= */
-
-passwordForm.addEventListener("submit", async (event) => {
+$("password-form").addEventListener("submit", event => {
     event.preventDefault();
+    if (unlock.disabled) return;
+    // Matches the existing setup hashPassword() function; no password or hash is logged.
+    const digest = sha256.create().update(new TextEncoder().encode(password.value)).hex();
+    unlock.disabled = send("password-request", digest);
+});
+login.addEventListener("cancel", event => event.preventDefault());
 
-    const password = await hashPassword(passwordInput.value);
-
-    console.log(passwordInput.value);
-    console.log(password);
-
-    sendMessage({
-        type: "password-request",
-        value: String(password)
-    });
-    //     if (response.ok) {
-    //         passwordDialog.close();
-    //         passwordInput.value = "";
-    //         passwordError.textContent = "";
-    //     }
-    //     else {
-    //         passwordError.textContent = "Incorrect password.";
-    //         passwordInput.select();
-    //     }
-    // }
-    // catch (err) {
-    //     passwordError.textContent = "Unable to contact Silima.";
-    //     console.error(err);
-    // }
+$("mode-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (view.selectedMode.value === "") return;
+    const mode = Number(view.selectedMode.value);
+    if (Number.isInteger(mode) && view.modes.has(mode) && send("vote-state", mode)) {
+        send("request-state");
+        view.notice("Gamemode change requested.");
+    }
+});
+$("period-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const period = Number(view.periodInput.value);
+    if (!Number.isSafeInteger(period) || period < 1 || period > 86400000) {
+        view.notice("Enter a positive whole number of milliseconds.", true);
+        return;
+    }
+    if (send("set-voting-period", period)) {
+        send("request-state");
+        view.notice("Voting period change requested.");
+    }
+});
+$("pause-toggle").addEventListener("click", () => {
+    const paused = view.snapshot?.modeName === "Paused";
+    const pauseMode = [...view.modes].find(([, name]) => name === "Paused")?.[0];
+    const mode = paused ? view.resumeMode() : pauseMode;
+    if (mode === null || mode === undefined) return;
+    if (send("vote-state", mode)) send("request-state");
+});
+$("shutdown-server").addEventListener("click", () => {
+    if (window.confirm("Shut down Silima and disconnect all students?") && send("shutdown")) {
+        shuttingDown = true;
+        clearInterval(refreshTimer);
+        view.notice("Shutdown requested.");
+    }
 });
 
+openLogin("Connecting to Silima…");
+connect();

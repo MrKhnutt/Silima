@@ -1,257 +1,205 @@
 #![allow(non_snake_case)]
 
-// dependencies
-use axum::{
-    extract::ws::{Message, WebSocket},
-};
-use tokio::sync::{broadcast};
-use serde_json::{Value};
+use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
+use serde_json::Value;
+use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
 use super::protocol;
-use super::verifyPassword;
-
 use crate::{
-    core::{config, events::{
-        AdminAction::{self, GamemodeChange}, Gamemode, MessageType, SilEvent,
-    }}, networking::{self, WatchEndpoint, hashPassword},
+    core::{config, events::{AdminAction, Gamemode, MessageType, SilEvent}},
+    networking::{self, WatchEndpoint},
 };
 
-/// Creates a websocket that facilitates connection between the provided webpage
-/// in ./admin
-/// 
-/// This function is normally provided to ```Networking::websocketHandler``` as the
-/// handler argument
-pub async fn handleClient(
-    socket  : WebSocket, 
-    token   : CancellationToken,
-    bcTx    : broadcast::Sender<SilEvent>,
-    waTx    : Option<WatchEndpoint>
-){
-
-    let (
-        mut wsSender, // Messages TO the admin
-        mut wsReceiver    // Messages FROM the admin
-    ) = socket.split();
-    let mut bcRx = bcTx.subscribe();
-    let mut verified: bool = false;
-
-    bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin Connected".to_string())));
-
-    loop{ 
-        if !verified { tokio::select! {
-        result = wsReceiver.next() => {
-            match result {
-                Some(Ok(Message::Text(jsonString))) => {
-                    let recvJson: Value = match serde_json::from_str(&jsonString) {
-                        Ok(text)    => { text }
-                        Err(_)      => {
-                            // log error TODO
-                            continue;
-                        }
-                    };
-                    match recvJson["type"].as_str() {
-                        Some("password-request") => {
-                            // put the password thru argon
-                            let sha = match recvJson.get("value").and_then(
-                                    |v| v.as_str()
-                                ) {
-                                    None => {
-                                        println!("None");
-                                        "Null"
-                                    },
-                                    Some(x) => { x }
-                                };
-                            // we should've verified config earlier, so we just grab it
-                            let storedHash = config::readYaml().await.unwrap().administration.password;
-                            
-                            if networking::verifyPassword(sha, &storedHash) {
-                                verified = true;
-                                wsSender.send(Message::Text(
-                                    protocol::passwordResponse(true).into()
-                                )).await;
-                            } else {
-                                wsSender.send(Message::Text(
-                                    protocol::passwordResponse(false).into()
-                                )).await;
-                            }
-                        },
-                        Some("admin_connected") => { 
-                                bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin Received".to_string())));
-                        },
-                        Some(unknown) => {
-                                bcTx.send(SilEvent::ServerMessage(MessageType::Warning(
-                                    format!("Unknown type \"{unknown}\" received from Admin transmission prior password")
-                                .to_string())));
-                            },
-                        None => { continue; }
-                    }
-                }
-                Some(Ok(Message::Close(_))) => {
-                    break;
-                }
-                // Any other result
-                Some(Ok(msg)) => { 
-                    // break;
-                }
-                Some(Err(error)) => {
-                    break;
-                }
-                None => { break; }
-            }
-        },
-        _ = token.cancelled() => {
-            break;
-        }
+fn logMessage(message: MessageType) -> (&'static str, String) {
+    match message {
+        MessageType::Critical(msg) => ("critical", msg),
+        MessageType::Error(msg) => ("error", msg),
+        MessageType::Warning(msg) => ("warning", msg),
+        MessageType::Info(msg) => ("info", msg),
+        MessageType::Ping(msg) => ("info", msg),
     }
-
-    } else { tokio::select! {
-        Some(result) = wsReceiver.next() => {
-            match result {
-                Ok(Message::Text(jsonString)) => {
-                    // let _ = bcTx.send(SilEvent::AdminMessage(text.to_string()));  // sends to buffer
-                    let jsonMsg: Value = serde_json::from_str(&jsonString).unwrap();
-                    // get the type of transmitted message
-                    match jsonMsg.get("type").and_then(|v| v.as_str()) {
-                        Some("shutdown") => { 
-                            token.cancel();
-                        },
-                        Some("vote-state") => {
-                            let mode = jsonMsg.get("value")
-                                .and_then(|v| v.as_u64())
-                                .and_then(Gamemode::fromId);
-                            if let Some(id) = mode {
-                                if let Some(WatchEndpoint::Sender(tx)) = &waTx {
-                                    tx.send(id);
-                                }
-                                bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                                    format!("Setting gamemode to {mode:?}")
-                                .to_string())));
-                            } else if let Some(_) = mode {
-                                // TODO
-                            } else {
-                                // TODO
-                            }
-                        }
-                        Some("set-voting-period") => {
-                            let period = jsonMsg.get("value").and_then(|v| v.as_u64()).unwrap() as usize;
-                            bcTx.send(SilEvent::AdminMessage(
-                                AdminAction::VotePeriod(period))
-                            );
-                        },
-                        Some(unknown) => {
-                            bcTx.send(SilEvent::ServerMessage(MessageType::Warning(
-                                format!("Unknown type \"{unknown}\" received from Admin transmission")
-                            .to_string())));
-                        },
-                        None => { continue; }
-                    };
-                }
-                Ok(Message::Close(_)) => {
-                    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                        "Admin Disconnected"
-                        .to_string())));
-                    // token.cancel();
-                    break;
-                }
-                // Any other result
-                Ok(_) => {}
-                Err(error) => {
-                    bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                        format!("WebSocket error: {error}")
-                        .to_string())));
-                    token.cancel();
-                    break;
-                }
-            }
-        }
-        // recieved broadcast
-        Ok(result) = bcRx.recv() => {
-            match result {
-                SilEvent::PollUpdate(pollJson)          => {
-                    let _ = wsSender.send(Message::Text(
-                        pollJson.into()
-                    )).await;
-                }
-                SilEvent::ServerError(msg)      => {
-                    println!("{msg}");
-                }
-                SilEvent::ServerMessage(message)      => {
-                    match message {
-                        MessageType::Critical(msg)   => {
-                            println!("‼️ {msg}");
-                        }
-                        MessageType::Error(msg)      => {
-                            println!("❗ {msg}");
-                        }
-                        MessageType::Warning(msg)    => {
-                            println!("⚠️ {msg}");
-                        }
-                        MessageType::Info(msg)       => {
-                            println!("{msg}");
-                        }
-                        MessageType::Ping(msg)       => {
-                            println!("{msg}");
-                        }
-                    }
-                }
-                SilEvent::ClientError(uid, msg)      => {
-                    println!("{uid}:{msg}");
-                }
-                SilEvent::ClientMessage(uid, message)      => {
-                    match message {
-                        MessageType::Critical(msg)   => {
-                            println!("‼️ {msg}");
-                        }
-                        MessageType::Error(msg)      => {
-                            println!("❗ {msg}");
-                        }
-                        MessageType::Warning(msg)    => {
-                            println!("⚠️ {msg}");
-                        }
-                        MessageType::Info(msg)       => {
-                            println!("{msg}");
-                        }
-                        MessageType::Ping(msg)       => {
-                            println!("{msg}");
-                        }
-                    }
-                }
-                SilEvent::ShutdownSignal(_)             => {
-                    token.cancel();
-                    break;
-                }
-                _ => {}
-            }
-        }
-        _ = token.cancelled() => {
-            break;
-        }
-    }
-    }}
 }
 
-/// This async function parses recieved input from ```mpsc::Reciever<String>``` rx and processes this
-/// between other **private module functions** within this module
-pub async fn adminMessageParser(
-    bcTx    : broadcast::Sender<SilEvent>,
-    token   : CancellationToken
-) {
-    let mut bcRx = bcTx.subscribe();
+fn logPackage(level: &str, message: String) -> String {
+    protocol::adminMessage("admin-log", serde_json::json!({
+        "level": level,
+        "message": message,
+    }))
+}
 
-    loop { tokio::select! {
-        Ok(result) = bcRx.recv() => {
-            match result {
-                SilEvent::ShutdownSignal(_)             => {
-                    token.cancel();
-                    break;
+fn adminError(message: &str) -> String {
+    protocol::adminMessage("admin-error", message)
+}
+
+/// Authenticate the administrator, then forward commands and actual session state.
+/// Closing the admin tab must not shut down the classroom session.
+pub async fn handleClient(
+    socket: WebSocket,
+    token: CancellationToken,
+    bcTx: broadcast::Sender<SilEvent>,
+    waTx: Option<WatchEndpoint>,
+) {
+    let (mut wsSender, mut wsReceiver) = socket.split();
+    let mut bcRx = bcTx.subscribe();
+    let mut verified = false;
+
+    let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin connected".into())));
+
+    loop {
+        let response = tokio::select! {
+            _ = token.cancelled() => break,
+            result = wsReceiver.next() => {
+                let text = match result {
+                    Some(Ok(Message::Text(text))) => text,
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                    _ => continue,
+                };
+                let msg: Value = match serde_json::from_str(&text) {
+                    Ok(value) => value,
+                    Err(_) if verified => {
+                        if wsSender.send(Message::Text(adminError("Invalid JSON").into())).await.is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    Err(_) => continue,
+                };
+                let kind = msg.get("type").and_then(Value::as_str);
+                let value = msg.get("value");
+
+                if !verified {
+                    if kind != Some("password-request") { continue; }
+                    verified = match (value.and_then(Value::as_str), config::readYaml().await) {
+                        (Some(sha), Ok(cfg)) => networking::verifyPassword(sha, &cfg.administration.password),
+                        _ => false,
+                    };
+                    if wsSender.send(Message::Text(protocol::passwordResponse(verified).into())).await.is_err() {
+                        break;
+                    }
+                    if verified {
+                        // Drop events predating authentication and request the current registry.
+                        bcRx = bcTx.subscribe();
+                        for package in [protocol::gamemodesPackage(), protocol::sendVersion()] {
+                            if wsSender.send(Message::Text(package.into())).await.is_err() {
+                                return;
+                            }
+                        }
+                        let _ = bcTx.send(SilEvent::AdminMessage(AdminAction::RequestState));
+                    }
+                    continue;
                 }
-                _ => {}
+
+                match kind {
+                    Some("shutdown") => {
+                        token.cancel();
+                        break;
+                    }
+                    Some("request-state") => {
+                        let _ = bcTx.send(SilEvent::AdminMessage(AdminAction::RequestState));
+                        None
+                    }
+                    Some("vote-state") => {
+                        let mode = value.and_then(Value::as_u64).and_then(Gamemode::fromId);
+                        match (mode, &waTx) {
+                            (Some(mode), Some(WatchEndpoint::Sender(tx))) => {
+                                if tx.send(mode).is_ok() {
+                                    let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
+                                        format!("Setting gamemode to {mode:?}")
+                                    )));
+                                    None
+                                } else {
+                                    Some(adminError("Gamemode service is unavailable."))
+                                }
+                            }
+                            _ => Some(adminError("Invalid gamemode.")),
+                        }
+                    }
+                    Some("set-voting-period") => {
+                        match value.and_then(Value::as_u64) {
+                            Some(period) if (1..=86_400_000).contains(&period) => {
+                                let _ = bcTx.send(SilEvent::AdminMessage(AdminAction::VotePeriod(period as usize)));
+                                None
+                            }
+                            _ => Some(adminError("Voting period must be a positive whole number of milliseconds (at most one day).")),
+                        }
+                    }
+                    _ => Some(adminError("Unrecognized administrator command.")),
+                }
+            }
+            event = bcRx.recv(), if verified => {
+                match event {
+                    Ok(SilEvent::AdminSnapshot(json)) | Ok(SilEvent::PollUpdate(json)) => Some(json),
+                    Ok(SilEvent::SelectedInput(button)) => {
+                        Some(protocol::adminMessage("selected-input", button.asStr()))
+                    }
+                    Ok(SilEvent::ServerError(msg)) => {
+                        eprintln!("{msg}");
+                        Some(logPackage("error", msg))
+                    }
+                    Ok(SilEvent::ServerMessage(message)) => {
+                        let (level, msg) = logMessage(message);
+                        println!("{msg}");
+                        Some(logPackage(level, msg))
+                    }
+                    Ok(SilEvent::ClientError(uid, msg)) => {
+                        eprintln!("Client {uid}: {msg}");
+                        Some(logPackage("error", format!("Client {uid}: {msg}")))
+                    }
+                    Ok(SilEvent::ClientMessage(uid, message)) => {
+                        let (level, msg) = logMessage(message);
+                        // Avoid streaming per-input informational traffic to the browser.
+                        if level == "info" {
+                            None
+                        } else {
+                            eprintln!("Client {uid}: {msg}");
+                            Some(logPackage(level, format!("Client {uid}: {msg}")))
+                        }
+                    }
+                    Ok(SilEvent::ShutdownSignal(_)) => {
+                        token.cancel();
+                        break;
+                    }
+                    Ok(_) => None,
+                    Err(broadcast::error::RecvError::Lagged(count)) => {
+                        let _ = bcTx.send(SilEvent::AdminMessage(AdminAction::RequestState));
+                        Some(logPackage("warning", format!("Missed {count} broadcast messages; requesting current state.")))
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        };
+
+        if let Some(json) = response {
+            if wsSender.send(Message::Text(json.into())).await.is_err() {
+                break;
             }
         }
-        _ = token.cancelled() => {
-            break;
+    }
+
+    let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin disconnected".into())));
+}
+
+/// Retained for the existing main.rs shutdown service.
+pub async fn adminMessageParser(
+    bcTx: broadcast::Sender<SilEvent>,
+    token: CancellationToken,
+) {
+    let mut bcRx = bcTx.subscribe();
+    loop {
+        tokio::select! {
+            _ = token.cancelled() => break,
+            event = bcRx.recv() => {
+                match event {
+                    Ok(SilEvent::ShutdownSignal(_)) => {
+                        token.cancel();
+                        break;
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
+                    _ => {}
+                }
+            }
         }
-    }}
+    }
 }

@@ -15,6 +15,7 @@ pub enum SilEvent {
     ClientDisconnected(u16),    // u16 of the Client Disconnection
     Input(Input),               // Controller Input
     SelectedInput(Button),      // Verified Input
+    AdminSnapshot(String),      // Authenticated admin state snapshot
     PollUpdate(String),         // JSON string of poll updates
     AdminMessage(AdminAction),  // 
     ClientError(u16, String),   // Client transmitted error from connection
@@ -111,6 +112,7 @@ pub enum AdminAction {
     Trivia(u16, usize),
     DemocracyVotingPeriod(usize),
     VotePeriod(usize),
+    RequestState,
 }
 
 pub enum ServerError {

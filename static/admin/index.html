@@ -3,336 +3,158 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Silima Admin</title>
-
-    <link rel="stylesheet" href="admin.css" defer>
-
-    <!-- <style>
-        dialog::backdrop {
-            background: rgba(0, 0, 0, 0.8);
-        }
-    </style> -->
-
-    <script src="/frontend/js/js-sha256.js" defer></script>
-    <script src="/frontend/js/hashing.js" defer></script>
-
+    <title>Silima · Administration</title>
     <link rel="icon" href="/media/logo/icons/silimaColor.ico">
+    <link rel="stylesheet" href="admin.css">
+    <script src="/frontend/js/js-sha256.js" defer></script>
+    <script type="module" src="admin.js"></script>
 </head>
-
 <body>
-    
-    <dialog id="password-dialog">
-        <form id="password-form">
-            <h2>Administrator Login</h2>
-
-            <label for="admin-password">Password</label>
-
-            <input
-                type="password"
-                id="admin-password"
-                autocomplete="current-password"
-                required
-                autofocus
-            >
-
-            <p id="password-error"></p>
-
-            <button type="submit">Unlock</button>
-        </form>
-    </dialog>
-
-    <header class="topbar">
-        <div>
-            <!-- <h1>Silima Admin</h1> -->
-            <h1><img src="/media/logo/silimaLogoWhite.svg" alt="♦Silima"></h1>
-            <!-- <p>Classroom Controller Administration</p> -->
+    <header class="menubar">
+        <div class="brand">
+            <img src="/media/logo/silimaLogoWhite.svg" alt="Silima">
+            <span class="brand-divider"></span>
+            <span class="brand-label">Administration</span>
         </div>
-
-        <div class="server-status">
-            <span class="status-light offline" id="server-status-light"></span>
-            <span id="server-status-text">Server Offline</span>
+        <div class="menubar-actions">
+            <span id="connection" class="connection" data-status="offline" role="status"><span class="status-light"></span><span id="connection-label">Connecting</span></span>
+            <a id="client-link" target="_blank" rel="noopener noreferrer">Student controller ↗</a>
         </div>
     </header>
 
-
     <main class="dashboard">
+        <div class="dashboard-heading">
+            <div><p class="section-label">Session</p><h1>Classroom control</h1></div>
+            <button id="pause-toggle" class="button primary" disabled>Pause session</button>
+        </div>
 
-        <!-- =========================
-             SESSION STATUS
-        ========================== -->
-        <section class="panel session-panel">
-            <h2>Session</h2>
-
-            <div class="stat-row">
-                <span>Connected Students</span>
-                <strong id="student-count">0</strong>
-            </div>
-
-            <div class="stat-row">
-                <span>RetroArch</span>
-                <span class="status-value">
-                    <span class="status-light offline"
-                          id="retroarch-status-light"></span>
-                    <span id="retroarch-status">Disconnected</span>
-                </span>
-            </div>
-
-            <div class="stat-row">
-                <span>WebSocket</span>
-                <span class="status-value">
-                    <span class="status-light offline"
-                          id="websocket-status-light"></span>
-                    <span id="websocket-status">Disconnected</span>
-                </span>
-            </div>
-
-            <div class="stat-row">
-                <span>Voting State</span>
-                <span id="status-value">
-                    <!-- <span class="status-light offline"
-                          id="voting-status-light"></span>
-                    <span id="voting-status">Inactive</span> -->
-                    NULL
-                </span>
-                <span id="pause-state" hidden>Paused</span>
-            </div>
-
-            <div class="stat-row">
-                <span>Voting Period</span>
-                <strong>
-                    <span id="current-period">2000</span> ms
-                </strong>
-            </div>
+        <section class="hud" aria-label="Session status">
+            <article class="hud-card">
+                <p>Students connected</p>
+                <strong id="student-count">—</strong>
+                <span id="student-caption">Awaiting server</span>
+            </article>
+            <article class="hud-card">
+                <p>Gamemode</p>
+                <strong id="hud-mode" class="mode-value">—</strong>
+                <span id="mode-caption">Awaiting server</span>
+            </article>
+            <article class="hud-card">
+                <p>Voting period</p>
+                <strong id="hud-period">—</strong>
+                <span>Time between selections</span>
+            </article>
+            <article class="hud-card">
+                <p>Last selected input</p>
+                <strong id="last-input">—</strong>
+                <span id="input-caption">Awaiting input</span>
+            </article>
         </section>
 
+        <div id="notice" class="notice" role="status" hidden></div>
 
-        <!-- =========================
-             LIVE VOTING
-        ========================== -->
-        <section class="panel voting-panel">
-            <h2>Live Voting</h2>
+        <div class="workspace">
+            <nav class="explorer" aria-label="Administration sections">
+                <p class="section-label">Explorer</p>
+                <button type="button" data-view="governance" aria-controls="governance" aria-current="page"><span>Governance</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="students" aria-controls="students"><span>Students</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="emulation" aria-controls="emulation"><span>Emulation</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="network" aria-controls="network"><span>Network</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="configuration" aria-controls="configuration"><span>Configuration</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="logs" aria-controls="logs"><span>Logs</span><span aria-hidden="true">›</span></button>
+                <button type="button" data-view="about" aria-controls="about"><span>About</span><span aria-hidden="true">›</span></button>
+            </nav>
 
-            <div class="vote-list" id="vote-list">
-
-                <div class="vote-row" data-input="UP">
-                    <span class="vote-name">UP</span>
-
-                    <div class="vote-bar-container">
-                        <div class="vote-bar"
-                             style="width: 70%">
+            <div class="view">
+                <section class="view-panel" id="governance" aria-labelledby="governance-title">
+                    <div class="view-heading"><h2 id="governance-title">Governance</h2><p>Choose how students control the game.</p></div>
+                    <form id="mode-form" class="setting">
+                        <div class="setting-description"><label for="mode-select">Gamemode</label><p id="mode-description">Waiting for available gamemodes.</p></div>
+                        <div class="setting-actions">
+                            <select id="mode-select" required disabled><option value="">Loading…</option></select>
+                            <button class="button secondary" id="apply-mode" type="submit" disabled>Apply</button>
                         </div>
-                    </div>
-
-                    <span class="vote-count">11</span>
-                </div>
-
-
-                <div class="vote-row" data-input="LEFT">
-                    <span class="vote-name">LEFT</span>
-
-                    <div class="vote-bar-container">
-                        <div class="vote-bar"
-                             style="width: 45%">
+                    </form>
+                    <form id="period-form" class="setting">
+                        <div class="setting-description"><label for="period-input">Voting period</label><p>Duration of a voting round, in milliseconds.</p></div>
+                        <div class="setting-actions">
+                            <div class="number-field"><input id="period-input" type="number" min="1" max="86400000" step="1" required disabled><span>ms</span></div>
+                            <button class="button secondary" id="apply-period" type="submit" disabled>Apply</button>
                         </div>
+                    </form>
+
+                    <div class="subheading"><h3>Latest poll</h3><span id="poll-status">Awaiting results</span></div>
+                    <div id="poll-list" class="poll-list"><p class="empty-state">Results will appear after the next completed vote.</p></div>
+                </section>
+
+                <section class="view-panel" id="students" aria-labelledby="students-title" hidden>
+                    <div class="view-heading"><h2 id="students-title">Students</h2><p>Server-side voter registry.</p></div>
+                    <div class="table-wrap">
+                        <table><thead><tr><th scope="col">Client ID</th><th scope="col">Voting power</th></tr></thead><tbody id="student-list"><tr><td colspan="2" class="empty-state">Awaiting server state.</td></tr></tbody></table>
                     </div>
+                </section>
 
-                    <span class="vote-count">7</span>
-                </div>
+                <section class="view-panel" id="emulation" aria-labelledby="emulation-title" hidden>
+                    <div class="view-heading"><h2 id="emulation-title">Emulation</h2><p>RetroArch network controller.</p></div>
+                    <dl class="details">
+                        <div><dt>Button hold duration</dt><dd id="hold-duration">—</dd></div>
+                        <div><dt>Last selected input</dt><dd id="emulation-input">—</dd></div>
+                        <div><dt>RetroArch connection</dt><dd>UDP · not independently verified</dd></div>
+                    </dl>
+                    <p class="hint">Input duration is read from the running configuration. Change it in config.yaml and restart Silima.</p>
+                </section>
 
+                <section class="view-panel" id="network" aria-labelledby="network-title" hidden>
+                    <div class="view-heading"><h2 id="network-title">Network</h2><p>Local classroom connection details.</p></div>
+                    <dl class="details">
+                        <div><dt>Admin address</dt><dd id="admin-address">—</dd></div>
+                        <div><dt>Student address</dt><dd><a id="student-address" target="_blank" rel="noopener noreferrer">—</a></dd></div>
+                        <div><dt>WebSocket</dt><dd id="network-status">Connecting</dd></div>
+                    </dl>
+                    <button id="copy-address" class="button secondary" type="button">Copy student address</button>
+                </section>
 
-                <div class="vote-row" data-input="A">
-                    <span class="vote-name">A</span>
+                <section class="view-panel" id="configuration" aria-labelledby="configuration-title" hidden>
+                    <div class="view-heading"><h2 id="configuration-title">Configuration</h2><p>Settings loaded by the running server.</p></div>
+                    <dl class="details">
+                        <div><dt>Configured initial gamemode</dt><dd id="cfg-initial">—</dd></div>
+                        <div><dt>Poll action limit</dt><dd id="cfg-poll-actions">—</dd></div>
+                        <div><dt>Button hold duration</dt><dd id="cfg-hold">—</dd></div>
+                        <div><dt>Configured polling</dt><dd id="cfg-polling">—</dd></div>
+                    </dl>
+                    <p class="hint">Persistent settings are currently managed in config.yaml. Changes made in Governance apply to this running session.</p>
+                </section>
 
-                    <div class="vote-bar-container">
-                        <div class="vote-bar"
-                             style="width: 30%">
-                        </div>
-                    </div>
+                <section class="view-panel" id="logs" aria-labelledby="logs-title" hidden>
+                    <div class="view-heading heading-row"><div><h2 id="logs-title">Logs</h2><p>Messages received during this admin session.</p></div><button id="clear-logs" class="button secondary" type="button">Clear view</button></div>
+                    <div id="log-list" class="log-list" aria-label="Recent messages"><p class="empty-state">No messages yet.</p></div>
+                    <p class="hint">This view is not a log file. It retains the most recent 100 messages while the page is open.</p>
+                </section>
 
-                    <span class="vote-count">5</span>
-                </div>
-
-
-                <div class="vote-row" data-input="B">
-                    <span class="vote-name">B</span>
-
-                    <div class="vote-bar-container">
-                        <div class="vote-bar"
-                             style="width: 15%">
-                        </div>
-                    </div>
-
-                    <span class="vote-count">2</span>
-                </div>
-
+                <section class="view-panel" id="about" aria-labelledby="about-title" hidden>
+                    <div class="view-heading"><h2 id="about-title">About Silima</h2><p>Project Silima · classroom controller.</p></div>
+                    <dl class="details">
+                        <div><dt>Version</dt><dd id="version">—</dd></div>
+                        <div><dt>Source</dt><dd><a href="https://github.com/MrKhnutt/Silima" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></dd></div>
+                    </dl>
+                    <div class="danger-zone"><div><h3>Shut down server</h3><p>Disconnect all clients and stop Silima.</p></div><button id="shutdown-server" type="button" class="button danger" disabled>Shut down</button></div>
+                </section>
             </div>
+        </div>
 
-
-            <div class="winner-display">
-                Current Winner:
-                <strong id="current-winner">UP</strong>
-            </div>
-        </section>
-
-
-        <!-- =========================
-             VOTING CONTROLS
-        ========================== -->
-        <section class="panel controls-panel">
-            <h2>Controls</h2>
-
-            <button id="toggle-voting">
-                Pause Voting
-            </button>
-
-            <button id="set-democracy">
-                Set Democracy
-            </button>
-
-            <button id="set-anarchy">
-                Set Anarchy
-            </button>
-
-            <!-- <button id="clear-votes">
-                Clear Votes
-            </button> -->
-
-            <div class="setting-control">
-                <label for="voting-period">
-                    Voting Period
-                </label>
-
-                <div>
-                    <input
-                        type="number"
-                        id="voting-period"
-                        value="2000"
-                        min="100"
-                        step="100"
-                    >
-
-                    <span>ms</span>
-                </div>
-
-                <button id="apply-period">
-                    Apply
-                </button>
-            </div>
-        </section>
-
-
-        <!-- =========================
-             MANUAL CONTROLLER
-        ========================== -->
-        <section class="panel manual-panel">
-            <h2>Manual Input</h2>
-
-            <div class="controller">
-
-                <div class="dpad">
-                    <button
-                        class="controller-button dpad-up"
-                        data-input="UP">
-                        ↑
-                    </button>
-
-                    <button
-                        class="controller-button dpad-left"
-                        data-input="LEFT">
-                        ←
-                    </button>
-
-                    <button
-                        class="controller-button dpad-down"
-                        data-input="DOWN">
-                        ↓
-                    </button>
-
-                    <button
-                        class="controller-button dpad-right"
-                        data-input="RIGHT">
-                        →
-                    </button>
-                </div>
-
-
-                <div class="action-buttons">
-                    <button
-                        class="controller-button action b"
-                        data-input="B">
-                        B
-                    </button>
-
-                    <button
-                        class="controller-button action a"
-                        data-input="A">
-                        A
-                    </button>
-                </div>
-
-
-                <div class="system-buttons">
-                    <button
-                        class="controller-button system"
-                        data-input="SELECT">
-                        Select
-                    </button>
-
-                    <button
-                        class="controller-button system"
-                        data-input="START">
-                        Start
-                    </button>
-                </div>
-
-            </div>
-        </section>
-
-
-        <!-- =========================
-             SERVER
-        ========================== -->
-        <section class="panel server-panel">
-
-            <div>
-                <h2>Server</h2>
-
-                <p>
-                    Address:
-                    <strong id="server-address">
-                        192.168.1.20:3000
-                    </strong>
-                </p>
-
-                <p>
-                    Silima:
-                    <strong id="silima-version">
-                        v0.1.1
-                    </strong>
-                </p>
-            </div>
-
-            <div class="server-actions">
-                <button id="disconnect-clients">
-                    Disconnect Clients
-                </button>
-
-                <button
-                    class="danger"
-                    id="shutdown-server">
-                    Shut Down Server
-                </button>
-            </div>
-
-        </section>
-
+        <footer><span>Project Silima</span><span id="footer-version">Administration</span></footer>
     </main>
 
-
-
+    <dialog id="password-dialog" aria-labelledby="login-title">
+        <form id="password-form">
+            <img src="/media/logo/silimaLogoWhite.svg" alt="Silima" class="login-logo">
+            <h2 id="login-title">Administrator login</h2>
+            <p>Enter the server's administrator password.</p>
+            <label for="admin-password">Password</label>
+            <input id="admin-password" type="password" autocomplete="current-password" required autofocus>
+            <p id="password-error" class="login-error" role="alert"></p>
+            <button id="unlock" class="button primary" type="submit" disabled>Unlock</button>
+        </form>
+    </dialog>
 </body>
-
-<script src="admin.js" defer></script>
-
 </html>

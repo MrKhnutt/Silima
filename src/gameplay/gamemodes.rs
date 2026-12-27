@@ -136,6 +136,7 @@ impl Gamestate {
 
         self.interval = Self::calculateInterval(&self.config, self.state);
         self.clearVotes();
+        self.publishAdminState();
 
         // log state change TODO
         
@@ -202,3 +203,4 @@ impl Gamestate {
     }
 
 }
+

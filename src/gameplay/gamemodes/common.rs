@@ -1,6 +1,6 @@
 use std::{cmp::Reverse, collections::HashMap};
 
-use crate::{core::events::{MessageType, SilEvent}, emulation::button::Button, gameplay::gamemodes::Vote, networking::protocol};
+use crate::{core::events::{AdminAction, Gamemode, MessageType, SilEvent}, emulation::button::Button, gameplay::gamemodes::Vote, networking::protocol};
 
 use super::Gamestate;
 
@@ -106,14 +106,43 @@ impl Gamestate {
                 .to_string())));
         true
     }
+    /// Snapshot the authoritative runtime state for the administrator.
+    pub(super) fn publishAdminState(&self) {
+        let mut voters: Vec<_> = self.voteMap.iter().collect();
+        voters.sort_by_key(|(id, _)| **id);
+        let voters: Vec<_> = voters.into_iter().map(|(id, vote)| {
+            serde_json::json!({ "id": *id, "power": vote.power })
+        }).collect();
+        let period = if self.state == Gamemode::Paused {
+            None
+        } else {
+            Some(self.interval.period().as_millis() as u64)
+        };
+        let snapshot = serde_json::json!({
+            "mode": self.state as u16,
+            "modeName": format!("{:?}", self.state),
+            "period": period,
+            "voters": voters,
+            "msInput": self.settings.ms_input,
+            "pollActions": self.settings.poll_actions,
+            "initialMode": format!("{:?}", Gamemode::from(self.config.initial_state)),
+            "polling": self.currentModeOptions().polling,
+        });
+        let _ = self.bcTx.send(SilEvent::AdminSnapshot(
+            protocol::adminMessage("admin-state", snapshot)
+        ));
+    }
+
     pub(super) fn handleCommonEvent(&mut self, event: &SilEvent) -> bool {
         match event {
             SilEvent::ClientConnected(uid) => {
                 self.registerVoter(*uid);
+                self.publishAdminState();
                 true
             }
             SilEvent::ClientDisconnected(uid) => {
                 self.removeVoter(*uid);
+                self.publishAdminState();
                 true
             }
             SilEvent::Input(input)                  => {
@@ -121,7 +150,12 @@ impl Gamestate {
                 self.castVote(input.clientId, input.input.as_str().into());
                 true
             }
+            SilEvent::AdminMessage(AdminAction::RequestState) => {
+                self.publishAdminState();
+                true
+            }
             _ => false,
         }
     }
 }
+
