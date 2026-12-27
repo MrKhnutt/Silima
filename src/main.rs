@@ -151,20 +151,23 @@ async fn main() {
 
     let (raTx, raSd) = (bcTx.clone(), sdToken.clone());
     
+    let cfg = config.clone();
     let mut raService = RetroArchService::new(
         raAddr.to_string(), 
         format!("{raAddr}:{raPort}"), 
         raTx, 
-        raSd
+        raSd,
+        cfg
     ).await.run();
 
     let (bcTxClone, sdTokenClone) = (bcTx.clone(), sdToken.clone());
     // Gamestate service
+    let cfg = config.clone();
     let mut gamestateService = Gamestate::new(
         bcTxClone,
         waRx,
         sdTokenClone,
-        config
+        cfg
     );
     
     // Admin and Client Webpage routers and Services

@@ -29,7 +29,7 @@ pub struct Paths {
 #[serde(rename_all = "kebab-case")]
 pub struct Gamestate {
     pub poll_actions    : usize,
-    pub ms_input        : usize,
+    pub ms_input        : u64,
     pub govern_session_length : usize,
 }
 

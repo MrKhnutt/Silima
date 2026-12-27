@@ -35,6 +35,8 @@ pub struct RetroArchService {
     bcTx        : broadcast::Sender<SilEvent>,
     bcRx        : broadcast::Receiver<SilEvent>,
 
+    config      : config::Config,
+
     token       : CancellationToken
 }
 impl RetroArchService {
@@ -44,7 +46,8 @@ impl RetroArchService {
         udpIP       : String,
         udpAddress  : String,
         bcTx        : broadcast::Sender<SilEvent>,
-        token       : CancellationToken
+        token       : CancellationToken,
+        config      : config::Config
     ) -> Self {
         // create comms channels
         let mut bcRx = bcTx.subscribe();
@@ -60,6 +63,7 @@ impl RetroArchService {
             bcTx,
             bcRx,
 
+            config,
             token,
         }
         
@@ -86,7 +90,7 @@ impl RetroArchService {
     } 
     pub async fn sendInput(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         self.press(button).await?;
-        time::sleep(Duration::from_millis(40)).await;
+        time::sleep(Duration::from_millis(self.config.gamestate.ms_input)).await;
         self.release(button).await?;
 
         Ok(())
