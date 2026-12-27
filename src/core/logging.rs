@@ -1,5 +1,6 @@
 use serde::Serialize;
 use std::{io, path::Path, time::{Duration, SystemTime}};
+use chrono::{DateTime, Utc};
 
 use tokio::{
     fs::{self, OpenOptions}, io::{AsyncWriteExt, BufWriter}, sync::mpsc, time
@@ -32,7 +33,7 @@ pub enum Severity {
 }
 #[derive(Debug, Serialize)]
 pub struct LogEntry {
-    pub timestamp       : SystemTime,
+    pub timestamp       :DateTime<Utc>,
     pub task            : Task,
     pub severity        : Severity,
     pub code            : u16,
@@ -47,7 +48,7 @@ impl LogEntry {
         description: impl Into<String>,
         source: Option<String>,
     ) -> Self { Self {
-        timestamp: SystemTime::now(),
+        timestamp: Utc::now(),
         task,
         severity,
         code: code.into(),
