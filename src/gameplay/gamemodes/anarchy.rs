@@ -28,7 +28,13 @@ pub(super) async fn governance(state: &mut Gamestate) {
             result = state.bcRx.recv() => { match result {
                 Ok(event) => { 
                     if let SilEvent::Input(input) = &event {
-                        activeInput = input.input.as_str().into();
+                        let button = Button::from(input.input.as_str());
+
+                        if button != Button::Invalid
+                            && state.voteMap.contains_key(&input.clientId)
+                        {
+                            activeInput = button;
+                        }
                     }
                     if state.handleCommonEvent(&event) { continue; }
                     match event {
