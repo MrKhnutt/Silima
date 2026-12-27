@@ -13,6 +13,7 @@ use axum::{
     extract::ws::WebSocketUpgrade,
     routing::any,
     Router,
+    http::{header, HeaderValue}
 };
 use tokio::{
     net::{TcpListener, UdpSocket}, sync::{broadcast, watch,},
@@ -20,7 +21,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 // use serde_json::{json, Value};
 use local_ip_address::local_ip;
-use tower_http::services::ServeDir;
+use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 use std::sync::atomic::AtomicU16;
 
@@ -205,7 +206,11 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
-            .fallback_service(ServeDir::new("static/client-controller"));
+            .fallback_service(ServeDir::new("static/client-controller"))
+            .layer(SetResponseHeaderLayer::overriding(
+                header::CACHE_CONTROL, 
+                HeaderValue::from_static("no-cache")
+            ));
 
     let (adTx, adSd, adLog) = (bcTx.clone(), sdToken.clone(), logTx.clone());
     let adminApp =
@@ -224,7 +229,11 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
-            .fallback_service(ServeDir::new("static/admin"));
+            .fallback_service(ServeDir::new("static/admin"))
+            .layer(SetResponseHeaderLayer::overriding(
+                header::CACHE_CONTROL, 
+                HeaderValue::from_static("no-cache")
+            ));
 
     let clientListener = TcpListener::bind(format!("{clientAddr}:{clientPort}"))
         .await.map_err(|e| SilError {
