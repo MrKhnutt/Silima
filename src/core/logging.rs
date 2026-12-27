@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::{path::{Path, PathBuf}, time::{Duration, SystemTime}};
+use std::{alloc::System, path::{Path, PathBuf}, time::{Duration, SystemTime}};
 
 use tokio::{
     fs::{self, OpenOptions}, io::{AsyncWriteExt, BufWriter}, sync::mpsc, time
@@ -34,7 +34,22 @@ pub struct LogEntry {
     pub description     : String,
     pub source          : Option<String>
 }
-
+impl LogEntry {
+    pub fn new(
+        task: Task,
+        severity : Severity,
+        code: u16,
+        description: String,
+        source: Option<String>
+    ) -> Self { Self {
+        timestamp: SystemTime::now(),
+        task,
+        severity,
+        code,
+        description,
+        source,
+    }}
+}
 pub struct LoggingService {
     writeLocation       : PathBuf,
 
