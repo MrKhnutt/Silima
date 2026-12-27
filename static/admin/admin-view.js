@@ -220,7 +220,7 @@ export class AdminView {
         $("period-input").disabled = !ready || paused;
         $("apply-period").disabled = !ready || paused || !this.periodInput.checkValidity();
         $("pause-toggle").disabled = !ready || (paused && this.resumeMode() === null) || ![...this.modes.values()].includes("Paused");
-        text("pause-toggle", paused ? "Resume session" : "Pause session");
+        text("pause-toggle", paused ? "Resume Session" : "Pause Session");
         $("shutdown-server").disabled = !this.authenticated;
     }
 
@@ -240,9 +240,9 @@ export class AdminView {
         this.snapshot = snapshot;
         const voters = Array.isArray(snapshot.voters) ? snapshot.voters : [];
         text("student-count", voters.length);
-        text("student-caption", voters.length === 1 ? "1 registered voter" : "Registered voters");
+        text("student-caption", voters.length === 1 ? "1 registered voter" : "Registered Voters");
         text("hud-mode", snapshot.modeName);
-        text("mode-caption", paused ? "Inputs paused" : "Session running");
+        text("mode-caption", paused ? "Inputs Paused" : "Session Running");
         text("hud-period", Number.isFinite(snapshot.period) ? snapshot.period + " ms" : "—");
         text("hold-duration", Number.isFinite(snapshot.msInput) ? snapshot.msInput + " ms" : "—");
         text("cfg-hold", Number.isFinite(snapshot.msInput) ? snapshot.msInput + " ms" : "—");

@@ -24,7 +24,7 @@
         </div>
         <div class="menubar-actions">
             <span id="connection" class="connection" data-status="offline" role="status"><span class="status-light"></span><span id="connection-label">Connecting</span></span>
-            <a id="client-link" target="_blank" rel="noopener noreferrer">Student controller ↗</a>
+            <a id="client-link" target="_blank" rel="noopener noreferrer">Client Controller ↗</a>
         </div>
     </header>
 
@@ -33,7 +33,7 @@
         <div class="session-overview">
             <section class="poll-card" aria-labelledby="poll-title">
                 <div class="poll-heading">
-                    <h2 id="poll-title">Input poll</h2>
+                    <h2 id="poll-title">Input Poll</h2>
                     <span id="poll-status">Awaiting results</span>
                 </div>
                 <!--
@@ -45,7 +45,7 @@
 
             <section class="hud" aria-label="Session status">
                 <article class="hud-card">
-                    <p>Students connected</p>
+                    <p>Students Connected</p>
                     <strong id="student-count">—</strong>
                     <span id="student-caption">Awaiting server</span>
                 </article>
@@ -55,12 +55,12 @@
                     <span id="mode-caption">Awaiting server</span>
                 </article>
                 <article class="hud-card">
-                    <p>Voting period</p>
+                    <p>Voting Period</p>
                     <strong id="hud-period">—</strong>
                 </article>
                 <article class="hud-card control-card">
-                    <p>Session control</p>
-                    <button id="pause-toggle" class="button primary" disabled>Pause session</button>
+                    <button id="pause-toggle" class="button primary" disabled>Pause Session</button>
+                    <button id="shutdown-server" type="button" class="button danger" disabled>Shut Down Server</button>
                 </article>
             </section>
         </div>
@@ -99,7 +99,7 @@
                         </div>
                     </form>
                     <form id="period-form" class="setting">
-                        <div class="setting-description"><label for="period-input">Voting period</label><p>Duration of a voting round, in milliseconds.</p></div>
+                        <div class="setting-description"><label for="period-input">Voting Period</label><p>Duration of a voting round, in milliseconds.</p></div>
                         <div class="setting-actions">
                             <div class="number-field"><input id="period-input" type="number" min="1" max="86400000" step="1" required disabled><span>ms</span></div>
                             <button class="button secondary" id="apply-period" type="submit" disabled>Apply</button>
@@ -187,7 +187,7 @@
                         <div><dt>Version</dt><dd id="version">—</dd></div>
                         <div><dt>Source</dt><dd><a href="https://github.com/MrKhnutt/Silima" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></dd></div>
                     </dl>
-                    <div class="danger-zone"><div><h3>Shut down server</h3><p>Disconnect all clients and stop Silima.</p></div><button id="shutdown-server" type="button" class="button danger" disabled>Shut down</button></div>
+                    <!-- <div class="danger-zone"><div><h3>Shut down server</h3><p>Disconnect all clients and stop Silima.</p></div><button id="shutdown-server" type="button" class="button danger" disabled>Shut Down</button></div> -->
                 </section>
             </div>
         </div>

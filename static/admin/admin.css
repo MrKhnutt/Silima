@@ -3,6 +3,13 @@
  * with the explorer, while the menu and overview heights reserve the remaining space for the
  * workspace.
  */
+
+@font-face {
+    font-family: "Beleren2016-Bold";
+    src: url("/media/font/Beleren2016-Bold.ttf");
+    font-display: swap;
+}
+
 :root {
     color-scheme: dark;
     --bg: #101723;
@@ -39,7 +46,7 @@ p, h1, h2, h3 { margin: 0; }
 .brand, .menubar-actions, .connection { display: flex; align-items: center; gap: 14px; }
 .brand img { width: 126px; max-height: 38px; object-fit: contain; }
 .brand-divider { width: 1px; height: 26px; background: var(--border); }
-.brand-label { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.brand-label { color: var(--muted); font-size: 32px; white-space: nowrap; font-family: "Beleren2016-Bold"; align-self: flex-end; transform: translateY(4px);}
 .menubar-actions { gap: 20px; font-size: 13px; }
 .menubar-actions a { color: var(--text); text-decoration: none; }
 .menubar-actions a:hover { text-decoration: underline; }
@@ -59,7 +66,7 @@ p, h1, h2, h3 { margin: 0; }
     gap: var(--panel-gap);
 }
 .section-label { font-size: 12px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: .09em; }
-h2 { font-size: 24px; letter-spacing: -.025em; }
+h2 { font-size: 24px; letter-spacing: -.025em; font-family: "Beleren2016-Bold";}
 h3 { font-size: 16px; }
 /* Top row: live poll on the left and a matching-width two-by-two status HUD on the right. */
 .session-overview {
@@ -89,7 +96,7 @@ h3 { font-size: 16px; }
     margin-bottom: 12px;
     flex: 0 0 auto;
 }
-.poll-heading h2 { font-size: 18px; }
+.poll-heading h2 { font-size: 18px; font-family: "Beleren2016-Bold";}
 .poll-heading span { color: var(--muted); font-size: 13px; }
 .hud {
     display: grid;
@@ -111,8 +118,13 @@ h3 { font-size: 16px; }
     border: 1px solid var(--border);
     border-radius: var(--radius);
 }
+.hud-card.control-card {
+    background: transparent;
+    border-color: transparent;
+    padding: unset;
+}
 .hud-card p { font-size: 12px; font-weight: 550; color: var(--muted); }
-.hud-card strong { font-size: clamp(20px, 2vw, 25px); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere; }
+.hud-card strong { font-size: clamp(20px, 2vw, 25px); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere; font-family: "Beleren2016-Bold";}
 .hud-card .mode-value { font-size: clamp(17px, 1.7vw, 22px); }
 .hud-card span { color: var(--muted); font-size: 11px; line-height: 1.2; }
 .control-card button { width: 100%; min-height: 34px; padding: 6px 8px; font-size: 13px; }
@@ -253,3 +265,26 @@ dialog label { font-size: 14px; font-weight: 600; }
     .setting-actions { flex-wrap: wrap; max-width: 100%; }
     .danger-zone { align-items: start; flex-direction: column; }
 }
+
+.explorer button > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.explorer button > span:first-child::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    background-color: currentColor;
+    mask: var(--explorer-icon) center / contain no-repeat;
+}
+[data-view="governance"] { --explorer-icon: url("/media/icons/scale.svg"); }
+[data-view="students"] { --explorer-icon: url("/media/icons/users.svg"); }
+[data-view="emulation"] { --explorer-icon: url("/media/icons/gamepad.svg"); }
+[data-view="configuration"] { --explorer-icon: url("/media/icons/settings.svg"); }
+[data-view="logs"] { --explorer-icon: url("/media/icons/scroll-text.svg"); }
+[data-view="network"] { --explorer-icon: url("/media/icons/network.svg"); }
+[data-view="about"] { --explorer-icon: url("/media/icons/info.svg"); }
+
