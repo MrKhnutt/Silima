@@ -9,22 +9,27 @@ Silima is under active development and has not undergone a formal accessibility 
 The current design provides the following foundations:
 
 - Students interact through a web browser rather than installing specialized software.
-- Students submit individual votes rather than directly controlling the game, providing an opportunity to participate without executing every input in real time.
+- Deliberative voting modes allow students to submit individual votes during a voting window, providing an opportunity to participate without executing every input in real time. The instructor can select a mode and voting interval to suit the needs of the class.
 - Gameplay is hosted on the instructor's computer, rather than requiring students to run an emulator on their own devices.
 - The instructor retains direct control of the game and can intervene when necessary.
+- The administrator can pause collective input transmission and adjust the voting interval during a session.
+- The student controller uses native HTML buttons and displays connection status. Decorative background animations respect the browser's reduced-motion preference.
+- The administrator dashboard displays poll results using button labels, vote counts, and visual bars, and provides access to session information through labeled controls.
 
 These design characteristics do not guarantee accessibility. Compatibility with assistive technology, keyboard-only operation, display scaling, and accessible voting feedback has not been formally verified.
 
 ## Accessibility development roadmap
 
-The following checklist identifies proposed requirements and improvements. Unchecked items are not representations of implemented or tested functionality.
+The following checklist identifies requirements and proposed improvements. Checked items identify implemented functionality, not a completed accessibility audit. Where testing or more extensive improvements remain necessary, these are listed separately.
 
 ### Visual impairments and color vision deficiencies
 
 - [ ] Provide accessible names for controller buttons, reaction icons, and other interactive elements.
-- [ ] Use semantic HTML controls and ensure compatibility with screen readers, including announcements for connection status, submitted votes, and voting results without excessive interruptions.
+- [x] Use native HTML buttons for controller inputs and provide a connection-status region.
+- [ ] Test semantic HTML controls and screen-reader compatibility, including announcements for connection status, submitted votes, and voting results without excessive interruptions.
 - [ ] Meet contrast targets of 4.5:1 for ordinary text and 3:1 for large text and applicable interface components.
-- [ ] Communicate voting results and interface states using text or symbols in addition to color. Provide a textual equivalent for vote charts.
+- [x] Present administrator poll results using text labels and counts in addition to visual bars.
+- [ ] Provide accessible voting feedback on the student controller and verify equivalent text for vote charts and interface states.
 - [ ] Support browser zoom, text resizing, and responsive layouts without obscuring essential controls.
 - [ ] Provide a simplified, text-based controller layout as an alternative to the graphical gamepad.
 
@@ -34,36 +39,40 @@ The following checklist identifies proposed requirements and improvements. Unche
 - [ ] Support configurable keyboard bindings where appropriate, without requiring simultaneous presses, rapid repetition, or precise pointer movement.
 - [ ] Make touch targets generously sized and separated; aim for at least 44 × 44 CSS pixels for controller buttons.
 - [ ] Test compatibility with switch access, alternative keyboards, and other assistive input devices that emulate keyboard or pointer input.
-- [ ] Provide instructor-configurable voting intervals and a deliberative voting mode that does not require rapid responses.
-- [ ] Ensure repeated button presses do not grant a participant disproportionate voting influence; verify that each participant can contribute equally within a voting window.
+- [x] Provide instructor-configurable voting intervals and deliberative voting modes.
+- [ ] Test participation at different voting intervals with students who need additional response time.
+- [ ] Verify that repeated button presses do not grant a participant disproportionate voting influence in modes intended to provide equal voting power. Evaluate the accessibility implications of modes that deliberately vary voting weight or favor rapid inputs.
 
 ### Dyslexia, ADHD, and cognitive or learning disabilities
 
 - [ ] Provide brief, explicit instructions for joining a session, submitting a vote, and interpreting results.
 - [ ] Use consistent button positions, readable typography, familiar labels, and plain language.
 - [ ] Clearly indicate whether a vote was received, whether it can be changed, and when the next voting window begins.
-- [ ] Allow nonessential animations, decorative backgrounds, and social reactions to be reduced or disabled; respect the browser's reduced-motion preference.
+- [x] Respect the browser's reduced-motion preference for decorative background animations.
+- [ ] Provide additional controls to reduce or disable nonessential animations, decorative backgrounds, and future social reactions.
 - [ ] Provide a simplified interface that retains essential controls while minimizing distractions.
-- [ ] Allow instructors to pause the activity, extend voting intervals, and provide practice opportunities without affecting participation.
+- [x] Allow instructors to pause collective inputs and extend voting intervals from the administrative interface.
+- [ ] Evaluate accessible practice opportunities and ways to participate without time or performance pressure.
 
 ### Photosensitivity and sensory sensitivities
 
 - [ ] Avoid decorative flashing and ensure application-generated content meets WCAG flash safety requirements.
 - [ ] Provide controls to reduce or disable nonessential motion, effects, and reactions independently of the shared game.
-- [ ] Ensure instructors can pause or discontinue gameplay promptly and are aware that third-party games may contain flashing imagery or intense audiovisual effects.
+- [ ] Ensure instructors can pause or discontinue gameplay promptly and are aware that third-party games may contain flashing imagery or intense audiovisual effects. Pausing Silima prevents collective inputs but does not pause the emulator or game; the instructor must stop or pause the game separately.
 
 ### Joining and participating in a classroom session
 
-- [ ] Provide clear connection and reconnection feedback.
+- [x] Display connection, disconnection, and connection-error states on the student controller.
+- [ ] Provide reconnection feedback and evaluate connection recovery.
 - [ ] Avoid requiring personal devices, external accounts, or disclosure of a disability to use accessibility features. Where school devices are unavailable, instructors should provide an equivalent participation option.
 - [ ] Keep personal accessibility preferences independent of other students' settings where practical.
-- [ ] Ensure any future authentication or administrative dialogs remain keyboard- and screen-reader-accessible.
+- [ ] Verify that the existing administrator password dialog, navigation, and administrative controls are keyboard- and screen-reader-accessible.
 
 ## Classroom use and third-party software
 
 Silima provides a voting and controller interface; it does not control the accessibility of RetroArch, the games being played, or the classroom's shared display. An accessible controller does not necessarily make the underlying gameplay accessible. For example, a blind student may be able to submit a vote but still require an accessible description of the current game state.
 
-Users should consider the needs of their students when selecting games, configuring voting intervals, and presenting gameplay. Provide equivalent access to relevant game information, including narration or written descriptions where appropriate, and an alternative means of participation when necessary. Students should not be penalized for using accommodations, assistive technology, or an alternative participation method.
+Users should consider the needs of their students when selecting games, configuring voting intervals, and presenting gameplay. Provide equivalent access to relevant game information, including narration or written descriptions where appropriate, and an alternative means of participation when necessary. Students should not be penalized for using accommodations, assistive technology, or an alternative participation method. Where a gamemode deliberately varies voting power or emphasizes speed, instructors should consider whether the mode creates a barrier to equitable participation. Future typing-based mechanics should include equivalent participation options and should not disadvantage students who use accommodations.
 
 Accessibility settings should be available without requiring clients to publicly identify a disability.
 

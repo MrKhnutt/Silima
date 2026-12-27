@@ -2,42 +2,59 @@
 \section{Administrative Access}
 
 Silima provides a separate administrative interface for
-managing application functionality. This interface operates
-on TCP port 42614 and is intended for use by the host
-teacher or an authorized administrator.
+managing the running session. This interface operates on
+TCP port 42614 and is intended for the host teacher or
+an explicitly authorized administrator.
+
+The authenticated dashboard provides access to session
+status, the voter registry, polling results, configuration
+information, and recent server messages. An administrator
+can change the gamemode, adjust the voting period, pause
+or resume collective gameplay inputs, and initiate
+application shutdown. Pausing collective inputs does not
+pause RetroArch itself.
 
 \subsection{Access Restrictions}
 
-Silima currently supports only one active administrative
-connection at a time.
+During first-time setup, the host selects a shared
+administrator password through a setup page bound to
+the loopback interface. The administrative service is
+then made available during normal operation.
 
-The administrative interface becomes available when the
-Silima server starts. Under normal operation, the host
-connects to this interface immediately after startup.
-
-This restriction limits simultaneous administrative
-connections but does not provide user authentication.
-
-\subsection{Authentication}
-
-Password-based authentication is planned but has not
-yet been implemented.
-
-Currently, administrative access relies on restricting
-network access to the administrative service. Devices
-capable of reaching the administrative port may
-potentially establish an administrative connection
-when one is available.
+Administrative WebSocket connections must authenticate
+before receiving privileged session information or
+submitting administrative commands. Silima does not
+currently enforce a single active administrator connection
+or maintain separate administrator accounts. More than
+one device may authenticate with the shared password.
 
 Administrators are advised to restrict TCP port 42614
 to trusted devices through firewall rules or network
 configuration.
 
+\subsection{Authentication}
+
+The browser derives a SHA-256 digest from the
+administrator's password. The server stores an Argon2
+password verifier derived from that digest in
+\texttt{config.yaml}. Administrative authentication is
+performed by verifying the digest received from the
+browser against the stored verifier.
+
+Passwords and authentication hashes are not intentionally
+included in session logs. The configuration file and any
+backup of it should be treated as sensitive and accessible
+only to authorized users.
+
 \subsection{Security Considerations}
 
-Administrative communication currently uses unencrypted
-HTTP and WebSocket connections.
+Administrative communication uses unencrypted HTTP
+and WebSocket connections. The digest transmitted by
+the browser functions as a reusable credential; hashing
+the password does not replace encrypted transport.
+Authentication attempts are not currently rate-limited.
 
-For this reason, the administrative interface should
-not be exposed to untrusted networks or the public
-internet.
+The administrative interface should not be exposed
+to untrusted networks or the public internet. Network
+access controls remain necessary even when password
+authentication is enabled.
