@@ -24,37 +24,51 @@ Silima does not require installation or administrator privileges for normal use.
 
 ### Currently Working On:
 
-- Administration Tools
-- Backend API & Logging
-- Networking Integration
+- 0.2.0 release preparation and runtime verification
+- Configuration validation and service recovery
+- Student voting on gamemodes (optional for 0.2.0)
+- Additional voting modes
 
 ### Suspended:
 
 - Thread sync and Alerts
-- Server hashing
+- Build Sync and server/client hash enforcement
+- Meritocracy / Typing Trainer
+- Configuration migration (consider for 1.0)
 
-<details> 
+<details>
 
 <summary><strong>Full ToDo List</strong></summary>
+
+✅ Implemented · 🔨 In progress / partially implemented · ⬜ Planned · ⏸️ Suspended
 
 ### Server Side
 
 - ✅ Atomic Client Identity
 - ✅ Per User Voting
 - ✅ Shared State Architecture
-- ⏸️ Vote Resolution
-    - ✅ Game Modes
-        - ✅ Anarchy
+- ✅ Common Voting Functions
+- 🔨 Vote Resolution
+    - 🔨 Game Modes
+        - ✅ Anarchy (interval-based; immediate input dispatch pending)
         - ✅ Democracy
-    - ⬜ Game Mode Voting
+        - ⬜ Hegemony
+        - ✅ Heterodoxy
+        - ⬜ Isocracy
+        - ⏸️ Meritocracy
+        - ✅ Paused
+        - ⬜ Polyarchy
+        - ✅ Sortition
+    - ⬜ Student Game Mode Voting
     - ⏸️ Spam Protection
     - ✅ Polling Behavior Broadcast
-- ⏸️ Websocket Lifecycle
-- 🔨 Vote Resolution
-- ✅ Build Hashing and directory manifest
+- ✅ WebSocket Connection/Disconnection and Graceful Shutdown
+- ⬜ WebSocket Reconnection and Service Recovery
+- ✅ Build Hashing and Directory Manifest
 - ⏸️ Build Sync
 - ⏸️ JS Hash Query Strings for Cache Updates
-- ⏸️ Build.rs hash comparison for for manifest updates
+- ⏸️ Build.rs Hash Comparison for Manifest Updates
+- ⬜ Unit Testing (planned for 0.2.2)
 
 ### Client UI
 
@@ -67,8 +81,8 @@ Silima does not require installation or administrator privileges for normal use.
 - ⬜ Controller Themes
     - ⬜ GBC Controller
     - ⬜ N64 Controller
-    - ⬜ GBA 
-- ⬜ Map buttons to KeyPress
+    - ⬜ GBA Controller
+- ⬜ Map Buttons to KeyPress
 
 ### UX
 
@@ -76,54 +90,76 @@ Silima does not require installation or administrator privileges for normal use.
 - ⬜ Limited Chat
 - ⬜ Reactions & Explosions
 - ⬜ Spectator Mode
-- ⬜ Settings and Keybindings in cache?
+- ⬜ Settings and Keybindings in Cache
 - ⬜ Frame-per-Action Streaming
 
 ### Administration
 
-- 🔨 Administration Page
+- ✅ Administration Dashboard and Options Explorer
+- ✅ Administrator Authentication
+- ✅ Live Session Status and Voter Registry
+- ✅ Sortable Student Table
+    - ⬜ Registered Name and Screen Name Data
 - ⬜ Lockable Controls
 - ✅ Game Mode Toggle
 - ⬜ Theme Selection
-- ⬜ Input Reporting
+- ✅ Input Reporting and Live Poll Results
 - ⬜ Kick-Screen
-- ⬜ Refreshable expiring Join Key
+- ⬜ Refreshable Expiring Join Key
 - ✅ Pause/Resume
-- ⬜ Game Mode Change Vote Threshold
+- ✅ Runtime Voting Period Controls
+- ⬜ Game Mode Change Vote Threshold and Voting Policy
 - ⬜ Frame-per-Action Toggle
 - 🔨 Config Work
-- 🔨 Behavior Logging
-    - ⬜ Admin Log Pane
-    - ⬜ .log generation to directory
+    - ✅ First-Time Setup and Default Configuration Recovery
+    - ✅ Configuration Viewer
+    - ⬜ Configuration Validation
+    - ⬜ Persistent Settings Editor
+    - ⏸️ Configuration Migration
+- ✅ Behavior Logging
+    - ✅ Admin Log Pane (live server messages)
+    - ✅ Structured File Logging via MPSC
+    - ✅ Current and Previous Session Log Rotation
 
 ### Emulation Integration Layer
 
-- ⬜ Retroarch Process Detection
-- ⬜ Window and Frame capture & Transmission
+- ✅ RetroArch Input Transmission Service
+- ✅ Configurable Button Hold Duration
+- ⬜ RetroArch Process Detection
+- ⬜ Window and Frame Capture & Transmission
 - Client Interaction & Trivia Overlays
     - ⬜ Server Reaction (Explosion)
-    - ⬜ Server Transmission/Client Caputre
+    - ⬜ Server Transmission/Client Capture
     - ⬜ Democracy Trivia
-    - ⬜ Anarchal Trivia
+    - ⬜ Anarchy Trivia
 - ⬜ Emulation Setting Generation
 
 ### Network Integration
 
-- ⬜ Network Controller Binding
-- ⬜ mDNS registration
+- ✅ Network Controller Binding
+- ✅ mDNS Registration and Daemon Monitoring
+- ⬜ mDNS Discovery Reliability and Service Recovery
 - ⬜ Administrative Rate Limiting
 
 ### Misc
 
 - ✅ Script to Normalize SVGs
-- ⬜ Run script if icons have changed
-- ⬜ Integrate script into Rust
-- ⬜ Manually invoke script from build command/admin menu
-- ⬜ SHA256 Checksum generation on releases
-- ⬜ Metadata generation for Windows
-- ⬜ OSS Code signing through Signpath
+- ⬜ Run Script if Icons Have Changed
+- ⬜ Integrate Script into Rust
+- ⬜ Manually Invoke Script from Build Command/Admin Menu
+- ✅ Windows and Linux Release Packaging
+- ⬜ SHA256 Checksum Generation on Releases
+- 🔨 Windows Metadata Generation (icon embedded)
+- ⬜ OSS Code Signing through SignPath
 
-</details> 
+### Release Verification
+
+- ⬜ Test logging, shutdown, and log rotation with connected clients
+- ⬜ Verify mDNS discovery and direct IP connections
+- ⬜ Verify voting modes, polling, and RetroArch input timing
+- ⬜ Validate Windows and Linux 0.2.0 builds
+
+</details>
 
 ## Features
 
