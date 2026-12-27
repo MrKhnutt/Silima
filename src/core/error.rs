@@ -1,3 +1,5 @@
+#![allow(clippy::zero_prefixed_literal)]
+
 use thiserror::Error;
 
 use crate::core::events::Gamemode;

@@ -97,11 +97,11 @@ impl Gamestate {
         config      : config::Config,
         logTx       : LogSender,
     ) -> Self {
-        let mut state = *waRx.borrow_and_update();
+        let state = *waRx.borrow_and_update();
         let interval = Self::calculateInterval(&config.gamemodeDefaults, state);
 
-        let mut instance = Self {
-            state       : state,
+        Self {
+            state,
 
             bcTx        : bcTx.clone(),
             bcRx        : bcTx.subscribe(),
@@ -117,12 +117,10 @@ impl Gamestate {
             voteMap     : HashMap::new(),
             pendingVote : -1,
 
-            interval    : interval,
+            interval,
 
             votingPower : 1,    // TODO
-        };
-
-        instance
+        }
     }
     // pub fn set_state()
     pub async fn selfGovern (&mut self) {
