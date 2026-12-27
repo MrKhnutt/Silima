@@ -16,7 +16,7 @@ use tokio::{time, sync::broadcast};
 use Gamemode::Democracy as curr_state;
 
 const POWER: u32 = 1;
-const   ERROR_ADDER: u16 = (curr_state as u16) * 10;
+const ERROR_ADDER: u16 = (curr_state as u16) * 10;
 
 fn selectVote(state: &mut Gamestate) -> Option<i32> {
     let voteCount = state.countVotes();
