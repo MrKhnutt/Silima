@@ -176,7 +176,9 @@ export class AdminView {
         for (const mode of modes) {
             if (!Number.isInteger(mode.id) || typeof mode.name !== "string") continue;
             this.modes.set(mode.id, mode.name);
-            this.selectedMode.add(new Option(mode.name, String(mode.id)));
+            if (mode.name !== "Paused") {
+                this.selectedMode.add(new Option(mode.name, String(mode.id)));
+            }
         }
         const wanted = this.modeDirty && this.modes.has(Number(selection))
             ? selection : this.snapshot ? String(this.snapshot.mode) : "";
