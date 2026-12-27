@@ -11,6 +11,8 @@ use thiserror::Error;
 use crate::core::events::Gamemode;
 use std::borrow::Cow;
 
+// thiserror generates the standard Error and Display implementations using the format specified by
+// the error attribute below.
 /// Application error with a numeric code and optional chained cause.
 #[derive(Debug, Error)]
 #[error("{code}: {description}")]
@@ -18,13 +20,19 @@ pub struct SilError {
     /// Stable numeric identifier for error reporting or logging.
     pub code: u16,
     /// Human-readable description, borrowed or owned.
+    // Cow (copy-on-write) can hold either a borrowed static string literal or an owned String, so
+    // errors can use fixed text or dynamic format! output.
     pub description: Cow<'static, str>,
 
+    // Option represents the possible absence of a cause. Box<dyn Error + Send + Sync> owns a
+    // heap-allocated error of any compatible concrete type that can be shared across threads.
     /// Optional underlying error, suitable for propagation across threads.
     #[source]
     pub source: Option<Box<dyn std::error::Error + Send + Sync>>,
 }
 
+// repr fixes the enum's representation to u16. The explicit numeric discriminants are the
+// diagnostic codes, so renumbering them changes the log protocol.
 /// Numeric codes for configuration, lifecycle, governance, emulation, and networking events.
 ///
 /// Not every variant represents a failure; informational events use the same code namespace.
@@ -178,6 +186,8 @@ impl ErrorCode {
 }
 /// Converts an event code into its numeric representation.
 impl From<ErrorCode> for u16 {
+    // From defines a standard conversion; Rust supplies the corresponding Into conversion
+    // automatically. That is why callers can use .into() on an ErrorCode where a u16 is expected.
     fn from(code: ErrorCode) -> Self {
         code as u16
     }

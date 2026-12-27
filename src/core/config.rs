@@ -14,6 +14,8 @@ use yaml_serde::{Value as yamlValue};
 use super::error::{SilError, ErrorCode};
 use crate::networking::setup;
 
+// derive generates trait implementations. Serde's rename_all maps snake_case Rust fields to
+// kebab-case YAML keys; an explicit serde rename overrides that mapping.
 /// Server identity and shared administrator credentials.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
@@ -125,6 +127,8 @@ pub struct Config {
 /// Location of the working configuration relative to the current directory.
 const CONFIG_PATH: &str = "./config.yaml";
 /// Default YAML template embedded into the executable at compile time.
+// include_str! embeds the default file contents in the executable at compile time. It does not
+// require that template file to exist at runtime.
 const DEFAULT_CONFIG: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/default-files/config.default.yaml"
@@ -151,6 +155,8 @@ fn remakeYaml() -> Result<(), std::io::Error> {
 ///
 /// Returns the error from writing the replacement configuration.
 fn corruptedYaml() -> Result<(), std::io::Error> {
+    // let _ explicitly discards the Result. A failed rename does not stop the subsequent
+    // replacement write.
     let _ = std::fs::rename(
         CONFIG_PATH,
         "./config.yaml.broken"
@@ -168,6 +174,8 @@ fn corruptedYaml() -> Result<(), std::io::Error> {
 /// Returns a recovery error when writing defaults fails or the supplied error code is not
 /// recognized.
 pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
+    // In match patterns, a..=b includes both endpoints. Each arm must produce or return the
+    // appropriate Result; _ catches anything not matched above.
     match e.code as u16 {
         500 => {
             // log new generation
@@ -218,6 +226,8 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
 /// Returns a `SilError` identifying the read, parse, merge, or schema-deserialization stage that
 /// failed.
 pub(crate) fn YamlReader () -> Result<Config, SilError> {
+        // read_to_string returns Result<String, io::Error>. Match extracts the file text on Ok, or
+        // wraps the original error in SilError and returns from the function on Err.
         let configText =  match std::fs::read_to_string(CONFIG_PATH) {
             Ok(result) => { result }
             Err(e) => { 
@@ -229,6 +239,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
             }
         };
 
+    // Parse into an intermediate YAML value first so YAML merge keys can be resolved before
+    // deserializing into the typed Config struct.
     let mut yamlValue: yaml_serde::Value =
         match yaml_serde::from_str(&configText) {
             Ok(result) => { result }
@@ -251,6 +263,8 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
                 })
             }
     };
+    // The type annotation tells Serde what to deserialize into. from_value takes ownership of
+    // yamlValue rather than borrowing it.
     let yamlConfig: Config =
         match yaml_serde::from_value(yamlValue) {
         Ok(result) => { result }
@@ -338,6 +352,8 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
 pub async fn initializeConfig() -> Result<Config, SilError> {
     const MAX_RECOVERY_ATTEMPTS: usize = 10;
 
+    // The range uses an exclusive upper bound; _ discards the iteration counter because only the
+    // number of attempts matters.
     for _ in 0..MAX_RECOVERY_ATTEMPTS {
         match readYaml().await {
             Ok(config) => return Ok(config),
@@ -348,6 +364,8 @@ pub async fn initializeConfig() -> Result<Config, SilError> {
                 if e.code == ErrorCode::CredentialsIncomplete as u16 {
                     setup::initial_Startup().await;
                 } else {
+                    // Unlike unwrap(), ? propagates an Err back to the caller without panicking.
+                    // Here it aborts recovery if the replacement configuration cannot be created.
                     yamlCodeReader(e)?;
                 }
             }

@@ -62,6 +62,8 @@ fn collectFiles(
     dir: &Path,
     files: &mut Vec<String>,
 ) -> std::io::Result<()> {
+    // The ? operator unwraps a successful Result; on error it returns that error from collectFiles
+    // immediately. Each directory entry is itself a Result.
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -70,6 +72,8 @@ fn collectFiles(
         if fileType.is_dir() {
             collectFiles(root, &path, files)?;
         } else if fileType.is_file() {
+            // files is a mutable reference (&mut Vec), so recursive calls append to the same vector
+            // rather than making a copy. strip_prefix produces a path relative to root.
             files.push(
                 path.strip_prefix(root)
                     .unwrap()
@@ -110,9 +114,13 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
     collectFiles(root, root, &mut fileNames)?;
 
     // filter out unwanted files
+    // Option can be Some(value) or None. Pattern matching also unpacks the Extensions variant,
+    // exposing its String or Vec<String> payload.
     match config.filter {
         // keep only the files with extension X
         Some(Extensions::One(value)) => {
+            // into_iter() consumes the old vector. filter() keeps matching elements, and collect()
+            // builds the replacement vector. The |entry| syntax defines a closure (like a lambda).
             fileNames = fileNames
                 .into_iter()
                 .filter(|entry| entry.contains(&value))
@@ -138,6 +146,7 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
         let mut hash = Sha256::new();
 
         for file in &fileNames {
+            // [value; length] initializes a fixed-size array with the given repeated value.
             let mut byteBuffer = [0u8; KB];
                 let mut bytes = 
                         fs::File::open(
@@ -153,6 +162,8 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
                     { break; }
                 
                 // only active bytes
+                // The slice ..bytesRead excludes its upper bound, so only bytes read this iteration
+                // are hashed, not the unused portion of the buffer.
                 hash.update(&byteBuffer[..bytesRead]);
             };
         };
@@ -170,6 +181,8 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
         );
     }
     
+    // collect::<Vec<&str>>() explicitly chooses the collection type (the ::<...> syntax is called
+    // turbofish). last() returns an Option; unwrap() assumes a last segment exists.
     let symbol = dir.split("/").collect::<Vec<&str>>().last().unwrap().to_uppercase();
     if config.save && config.hash {
         println!(
@@ -208,6 +221,8 @@ fn main() {
     const ADMIN_DIR : &str  = "static/admin";
     const BG_DIR    : &str  = "media/background";
 
+    // The ..Default::default() struct update syntax fills all fields not explicitly overridden
+    // using ManifestOptions::default().
     match createManifest(SRC_DIR, ManifestOptions { 
         write: false,
         ..Default::default()

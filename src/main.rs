@@ -69,6 +69,8 @@ async fn shutdownSignal(
     sdToken: CancellationToken,
     logTx: LogSender,
 ) {
+    // select! waits on multiple futures concurrently and executes one ready branch; the remaining
+    // branch futures are dropped for that iteration. _ means the returned value is ignored.
     tokio::select! {
         result = tokio::signal::ctrl_c() => {
             match result {
@@ -83,6 +85,8 @@ async fn shutdownSignal(
     }
 }
 
+// This attribute sets up the Tokio runtime so an async main function can be used as the program
+// entry point.
 /// Initializes configuration and logging, runs the classroom session, then awaits the logger.
 ///
 /// Failures before the save directory is known are reported to the terminal. The logger closes
@@ -94,6 +98,8 @@ async fn main() {
 
     // Configuration determines where the logger can write. Setup errors
     // before this point necessarily go to the console.
+    // Unlike a C switch, match is an expression: each successful arm can produce the value assigned
+    // to config. Ok(config) extracts the Result's payload; the Err arm exits early.
     let config = match config::initializeConfig().await {
         Ok(config) => config,
         Err(e) => {
@@ -105,6 +111,8 @@ async fn main() {
     // Do not share the session's cancellation token with the logger.
     // On normal shutdown it finishes when all producer senders are dropped.
     let logSd = CancellationToken::new();
+    // Tuple destructuring assigns both returned values at once. &config.paths.saves borrows the
+    // path without moving it out of config; mut permits the service to be changed.
     let (mut loggingService, logTx) = match LoggingService::new(
         &config.paths.saves, logSd,
     ).await {
@@ -115,6 +123,8 @@ async fn main() {
         }
     };
 
+    // spawn schedules a separate async task and returns a JoinHandle. async move transfers
+    // ownership of captured values into that task, allowing it to outlive this scope.
     let logger = tokio::spawn(async move {
         if let Err(e) = loggingService.run().await {
             eprintln!("Logging service failed: {e}");
@@ -135,6 +145,8 @@ async fn main() {
 
     // Drop main's sender. The receiver closes after the remaining upgraded
     // websocket handlers also drop their senders.
+    // drop releases this sender immediately instead of waiting for the end of main. The logger's
+    // receiver eventually returns None after every sender is gone and its queue is empty.
     drop(logTx);
     if let Err(e) = logger.await {
         eprintln!("Logging task failed: {e}");
@@ -153,6 +165,8 @@ async fn main() {
 /// Returns startup errors such as local address lookup or listener binding failures. Runtime
 /// service results are logged during shutdown.
 async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
+    // map_err transforms only the Err payload using a closure; ? then returns the transformed
+    // SilError on failure or extracts the successful address.
     let localIp = local_ip().map_err(|e| SilError {
         code: ErrorCode::ServiceFailed.into(),
         description: format!("Unable to determine local IP: {e}").into(),
@@ -164,15 +178,22 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
     let adminPort = 42614u16;
 
     let sdToken = CancellationToken::new();
+    // Channels return a (sender, receiver) pair. Broadcast distributes events to subscribed
+    // receivers; watch retains the latest value rather than a queue. _bcRx is still a binding,
+    // despite the unused-variable warning being suppressed.
     let (bcTx, _bcRx) = broadcast::channel(CAPACITY);
     let (waTx, waRx) = watch::channel(config.gamemodeDefaults.initial_state.into());
 
+    // Cloning these channel handles and cancellation tokens shares the underlying channels and
+    // shutdown state, rather than creating independent ones.
     let (clTx, clSd, clLog) = (bcTx.clone(), sdToken.clone(), logTx.clone());
     let clientController =
         Router::new()
             .route(
                 "/ws", 
                 any(
+                    // move captures the router's handles by value so the callback can run after
+                    // this function has moved on; |wsu: Type| is the closure parameter list.
                     move |wsu: WebSocketUpgrade| {
                         networking::websocketHandler(
                             wsu,
@@ -273,6 +294,8 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
         raTx, raSd, logTx.clone(),
     ));
 
+    // serve and graceful_shutdown construct a future that is driven when awaited. cancelled_owned()
+    // consumes a token clone so the future owns its cancellation handle.
     let clientService = 
         axum::serve(clientListener, clientController)
             .with_graceful_shutdown(
@@ -298,6 +321,9 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
         result
     };
 
+    // join! drives all these futures concurrently until every one completes; unlike sequential
+    // awaits, it does not wait for the first service to stop before starting the others. The tuple
+    // preserves argument order; _ discards unneeded outputs.
     let (adminResult, clientResult, _, _, parserResult, _) = tokio::join!(
         adminTask,
         clientTask,
@@ -318,6 +344,8 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
             "Admin command parser failed", Some(e.to_string())).emit(&logTx);
     }
 
+    // Both mDNS initializations returned Option<MdnsService>. into_iter() takes ownership of the
+    // array elements and flatten() yields only the Some services, skipping None.
     for service in [client_mdns, admin_mdns].into_iter().flatten() {
         networking::mdns::shutdownMdns(service, &logTx).await;
     }

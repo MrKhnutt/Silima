@@ -81,6 +81,8 @@ impl RetroArchService {
         let bcRx = bcTx.subscribe();
         let socket = Self::SOCKET;
 
+        // await waits for binding; map_err wraps an I/O failure in SilError; ? then returns that
+        // error immediately. On success the value is the bound socket.
         let udpSocket = UdpSocket::bind(format!("{}:{}", udpIP, socket))
             .await.map_err(|e| SilError {
                 code: ErrorCode::UdpBindFailed.into(),
@@ -88,6 +90,8 @@ impl RetroArchService {
                 source: Some(Box::new(e)),
             })?;
 
+        // Self constructs the service type. For fields whose names and local variables match, Rust
+        // allows shorthand such as udpAddress instead of udpAddress: udpAddress.
         Ok(Self {
             udpAddress,
             udpSocket,
@@ -107,6 +111,8 @@ impl RetroArchService {
     pub async fn run(mut self) {
         LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::ServiceStarted,
             format!("RetroArch service targeting {}", self.udpAddress), None).emit(&self.logTx);
+        // The receiver and cancellation future compete to become ready. Each received SelectedInput
+        // is handled before the next loop iteration; other events are ignored.
         loop { tokio::select! {
             result = self.bcRx.recv() => {
                 match result {
@@ -144,7 +150,11 @@ impl RetroArchService {
     ///
     /// Returns a `SilError` if packet construction or either UDP transmission fails.
     pub async fn sendInput(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
+        // The Copy bound permits using button both here and in release without moving it on the
+        // first call. Into<i32> permits both numbers and Button values.
         self.press(button).await?;
+        // This async sleep yields the runtime instead of blocking its thread; the release is sent
+        // only after the configured hold duration.
         time::sleep(Duration::from_millis(self.config.gamestate.ms_input)).await;
         self.release(button).await?;
 
@@ -202,12 +212,16 @@ impl RetroArchService {
         button  : impl Into<i32>,   
         press   : impl Into<i32>,   // true or false
     ) -> Result<[u8; 20], SilError> {
+        // Allocate a fixed-size array of twenty zeroed bytes. The last two bytes remain padding
+        // after the fields are copied in.
         let mut packet = [0u8; 20];
 
         let port: i32   = 0;
         let device: i32 = 1; // RETRO_DEVICE_JOYPAD
         let index: i32  = 0;
 
+        // This shadows the generic button parameter with its concrete i32 representation. Rust
+        // allows a new let binding to reuse a name with a different type.
         let button: i32 = button.into();
         let press: i32 = press.into();
 
@@ -218,6 +232,8 @@ impl RetroArchService {
                 source: None
             });
         }
+        // ..= includes both bounds, so 0 and 11 are accepted. contains takes a borrowed value
+        // (&button), unlike a direct Python membership test.
         if !(0..=11).contains(&button) {
             return Err(SilError {
                 code: ErrorCode::InputOutOfRange.into(),
@@ -233,6 +249,9 @@ impl RetroArchService {
             });
         }
 
+        // Slice ranges are end-exclusive. to_ne_bytes() returns the integer's native-endian bytes;
+        // the packet layout expects these four-byte fields and a two-byte press value, not textual
+        // numbers.
         packet[0..4].copy_from_slice(   &port.to_ne_bytes());
         packet[4..8].copy_from_slice(   &device.to_ne_bytes());
         packet[8..12].copy_from_slice(  &index.to_ne_bytes());

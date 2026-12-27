@@ -29,11 +29,19 @@ const   ERROR_ADDER: u16 = (curr_state as u16) * 10;
 fn selectVote(state: &mut Gamestate) -> Option<i32> {
     let voteCount = state.countVotes();
 
+    // values() yields references; copied() turns them into integers. The minimum (fewest votes
+    // among nonempty counts) is an Option because an empty iterator has no result. ? returns None
+    // early from selectVote in that case.
     let maxCount = voteCount.values().copied().min()?;
 
+    // The iterator consumes the count map, keeps only the tuples tied at the target count, extracts
+    // each button ID, and samples one with choose(). let-else extracts Some or exits through the
+    // else block.
     let Some(winningInput) = 
         voteCount
             .into_iter()
+            // filter receives a reference to each tuple; |&(_, count)| destructures it and ignores
+            // the button ID. The next map extracts the ID from the surviving owned tuples.
             .filter(|&(_, count)| count == maxCount)
             .map(|(input, _)| input)
             .choose(&mut rand::rng())
@@ -53,6 +61,8 @@ fn selectVote(state: &mut Gamestate) -> Option<i32> {
 pub(super) async fn governance(state: &mut Gamestate) {
     // Process votes and resolve the least-supported input each cycle.
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { 
+        // This event loop follows the same pattern as Democracy: receive session events or resolve
+        // a vote at the next timer tick; return to the dispatcher on a mode change or cancellation.
         tokio::select! {
             // input received
             result = state.bcRx.recv() => { match result {
@@ -87,6 +97,8 @@ pub(super) async fn governance(state: &mut Gamestate) {
                 continue;
             }
             // Select the least-supported input, breaking any tie randomly.
+            // When selection returns None, continue skips the rest of the current voting cycle. On
+            // Some, selectedInput is available below.
             let Some(selectedInput) = selectVote(state) else {
                     continue;
                 };

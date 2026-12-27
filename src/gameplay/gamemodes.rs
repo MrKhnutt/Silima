@@ -49,6 +49,7 @@ use crate::core::{
     logging::{LogSender, LogEntry, Task, Severity},
 };
 
+// This imports u32 under another name, not a new type with its own methods or storage.
 use u32 as powerType;
 
 // #[derive(serde::Deserialize, Clone)]
@@ -128,20 +129,31 @@ impl Gamestate {
         config      : config::Config,
         logTx       : LogSender,
     ) -> Self {
+        // Watch keeps the latest mode. borrow_and_update returns a temporary reference guard and
+        // marks that value seen; * copies the Gamemode out before the guard is dropped.
         let state = *waRx.borrow_and_update();
         let interval = Self::calculateInterval(&config.gamemodeDefaults, state);
 
+        // Self refers to the type being constructed (Gamestate). A field name used alone is
+        // shorthand for field: field, moving its local value into the struct.
         Self {
             state,
 
+            // clone shares the broadcast sender's underlying channel; subscribe creates a new
+            // receiver with its own position in the event stream.
             bcTx        : bcTx.clone(),
             bcRx        : bcTx.subscribe(),
             waRx,
             logTx,
 
             sdToken     : sdToken.clone(),
+            // A child token is cancelled when its parent is cancelled, but cancelling the child
+            // leaves the parent active. This lets mode changes end governance without ending the
+            // application.
             gmToken     : sdToken.child_token(),
 
+            // Move only the two needed fields out of the owned Config, rather than cloning the
+            // entire configuration.
             config      : config.gamemodeDefaults,
             settings    : config.gamestate,
 
@@ -160,6 +172,8 @@ impl Gamestate {
     /// channel triggers application shutdown.
     pub async fn selfGovern (&mut self) {
         while !self.sdToken.is_cancelled() {
+            // has_changed returns a Result<bool, _>. This only tests whether the watch sender has
+            // closed; it does not require a new value before dispatching.
             if self.waRx.has_changed().is_err() {
                 LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::ServiceFailed,
                     "Gamemode watch channel closed", None).emit(&self.logTx);
@@ -169,6 +183,8 @@ impl Gamestate {
 
             self.state = *self.waRx.borrow_and_update();
 
+            // The mutable borrow of self lasts through the awaited governance routine. When that
+            // mode returns, the outer loop can read the next mode and dispatch again.
             self.selfGovernance().await;
         }
 
@@ -184,6 +200,8 @@ impl Gamestate {
         self.gmToken.cancel();
         self.gmToken = self.sdToken.child_token();
 
+        // Every transition starts with a fresh timer and clears pending inputs while keeping
+        // registered clients and retained voting power.
         self.interval = Self::calculateInterval(&self.config, self.state);
         self.clearVotes();
         self.publishAdminState();
@@ -191,6 +209,8 @@ impl Gamestate {
         LogEntry::new(Task::Gameplay, Severity::Info, ErrorCode::GamemodeChanged,
             format!("Gamemode set to {:?}", self.state), None).emit(&self.logTx);
         
+        // Each asynchronous branch receives the same &mut Gamestate, so its state changes persist
+        // after the routine returns. Rust checks that every enum variant is covered.
         match self.state {
             Gamemode::Anarchy       => anarchy::governance(self).await,
             Gamemode::Democracy     => democracy::governance(self).await,
@@ -212,6 +232,8 @@ impl Gamestate {
     /// Panics for a zero duration or if a Tokio timer is unavailable.
     fn calculateInterval(config: &GamemodeDefaults, mode: Gamemode) -> Interval {
         time::interval(
+            // match produces the numeric duration directly. Its branch expressions are the values
+            // passed to from_millis.
             Duration::from_millis( match mode {
                 Gamemode::Anarchy => 
                     { config.anarchy_defaults.voting_period }

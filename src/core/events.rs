@@ -19,6 +19,8 @@ pub struct Input {
     pub input       : String    ////// The Input
 }
 
+// Unlike a C enum, variants can carry values of different types (e.g. ClientConnected holds an ID).
+// Deriving Clone allows the broadcast channel to duplicate events for its receivers.
 /// Cloneable event sent through the application's broadcast channel.
 #[derive(Clone)]
 pub enum SilEvent {
@@ -65,6 +67,8 @@ pub enum MessageType {
     Ping(String),
 }
 
+// Copy allows this small enum to be copied without moving ownership. EnumIter generates iter(),
+// used below for checking numeric IDs.
 /// Numeric identifiers for governance modes.
 ///
 /// Discriminants are part of the configuration and network protocol. Some variants identify
@@ -96,6 +100,8 @@ impl Gamemode {
     ///
     /// Unlike the `From` implementations, this lookup does not silently fall back to Paused.
     pub fn fromId(id: u64) -> Option<Self> {
+        // find evaluates the closure until an ID matches and returns Some(mode), or None. The
+        // closure receives a reference, so *mode copies the enum value for comparison.
         Self::iter().find(|mode| *mode as u64 == id)
     }
 }
@@ -120,6 +126,8 @@ impl From<Gamemode> for u64 {
 /// Converts a configuration ID to a gamemode, defaulting to Paused for unknown values.
 impl From<usize> for Gamemode {
     fn from(num: usize) -> Self {
+        // A pattern such as x if x == ... binds the input to x, then checks the guard. Unlike
+        // ordinary numeric equality tests, an as-cast is not directly a match pattern.
         match num  {
             x if x == Self::Democracy as usize => 
                 {Self::Democracy}

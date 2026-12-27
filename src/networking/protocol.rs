@@ -11,6 +11,8 @@ use strum::IntoEnumIterator;
 
 use crate::SILIMA_BUILD_VER;
 
+// T is the generic payload type. The lifetime 'a ties the borrowed type/msg strings to their
+// source; r#type is a raw identifier allowing a Rust keyword as a field name.
 /// Generic wire envelope containing the message discriminator, optional message text, and typed
 /// value.
 #[derive(Deserialize, Serialize, Debug)]
@@ -31,6 +33,9 @@ pub fn createPollingJson(votes: Vec<(i32,i32)>) -> Result<std::string::String, s
     serde_json::to_string( &JsonPackage { 
         r#type: "pollUpdate",
         msg:"",
+        // iter yields borrowed tuples, so *id and *count copy the numeric fields into a
+        // serializable Vote. map transforms each item; collect::<Vec<Vote>>() chooses the concrete
+        // output collection.
         value: votes.iter()
             .map(|(id, count)| Vote { 
                 id: *id, 
@@ -68,6 +73,8 @@ pub fn passwordResponse(status: bool) -> std::string::String {
 /// typing trainer is available; other placeholder modes are still listed.
 pub fn gamemodesPackage() -> std::string::String {
     use crate::core::events::Gamemode;
+    // EnumIter provides an iterator over the gamemode variants; filter removes the reserved mode,
+    // map forms each JSON object, and collect builds the array.
     let modes: Vec<_> = Gamemode::iter()
         // Reserved until the typing trainer is implemented.
         .filter(|mode| *mode != Gamemode::Meritocracy)
@@ -93,6 +100,8 @@ pub fn gamemodesPackage() -> std::string::String {
 ///
 /// Panics if the supplied payload cannot be serialized.
 pub(crate) fn adminMessage<T: Serialize>(kind: &str, value: T) -> String {
+    // The T: Serialize bound guarantees that the generic payload can be passed to Serde. expect
+    // unwraps a successful value or panics with the supplied message on error.
     serde_json::to_string(&JsonPackage {
         r#type: kind,
         msg: "",

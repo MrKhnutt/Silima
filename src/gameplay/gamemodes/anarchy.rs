@@ -33,10 +33,15 @@ pub(super) async fn governance(state: &mut Gamestate) {
     let mut activeInput: Button = Button::Invalid;
     // Keep the most recent registered input until the next timer tick.
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { 
+        // Wait for one ready event, timer, watch update, or cancellation future per iteration
+        // rather than blocking on a single receive.
         tokio::select! {
             // Receive a session event.
             result = state.bcRx.recv() => { match result {
                 Ok(event) => { 
+                    // if let matches just this enum variant and extracts its payload. Matching
+                    // &event borrows it, letting the common handler and subsequent match still use
+                    // the original event.
                     if let SilEvent::Input(input) = &event {
                         let button = Button::from(input.input.as_str());
 
@@ -46,6 +51,8 @@ pub(super) async fn governance(state: &mut Gamestate) {
                             activeInput = button;
                         }
                     }
+                    // The shared handler also updates the voter registry and poll data. The most
+                    // recent valid input was recorded above before this early continue.
                     if state.handleCommonEvent(&event) { continue; }
                     match event {
                         SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
@@ -73,6 +80,8 @@ pub(super) async fn governance(state: &mut Gamestate) {
         _ = state.interval.tick() => {
             if activeInput == Button::Invalid { continue; }
             // transmit poll
+            // Into converts Button to the numeric i32 expected by publishPoll. Report the existing
+            // vote totals before clearing them.
             state.publishPoll(activeInput.into());
 
             // reset votes

@@ -21,6 +21,8 @@ const FLUSH_INT: u64 = 1357;
 /// Maximum number of queued log entries.
 const CAPACITY: usize = 2048;
 
+// A type alias is another name for this concrete channel type, not a new class. MPSC means multiple
+// producers can send to one receiver.
 /// Cloneable producer handle for the application's structured log queue.
 pub type LogSender = mpsc::Sender<LogEntry>;
 
@@ -78,6 +80,8 @@ impl LogEntry {
     pub fn new(
         task: Task,
         severity: Severity,
+        // impl Into<T> accepts any type with a conversion to T, such as ErrorCode or u16. The
+        // constructor below normalizes these inputs with .into().
         code: impl Into<u16>,
         description: impl Into<String>,
         source: Option<String>,
@@ -95,6 +99,8 @@ impl LogEntry {
     pub fn fromError(task: Task, severity: Severity, error: SilError) -> Self {
         Self::new(
             task, severity, error.code, error.description.into_owned(),
+            // Option::map invokes its closure only for Some; None stays None. It turns an optional
+            // underlying error into optional text.
             error.source.map(|source| source.to_string()),
         )
     }
@@ -104,6 +110,8 @@ impl LogEntry {
     /// If the bounded channel is full or closed, writes a diagnostic including the rejected entry
     /// to standard error instead.
     pub fn emit(self, logTx: &LogSender) {
+        // self (without &) moves the LogEntry into the channel. try_send never waits for space; if
+        // it fails, the error contains the original entry, recovered with into_inner().
         if let Err(error) = logTx.try_send(self) {
             eprintln!("Logging channel {}: {:?}", match &error {
                 mpsc::error::TrySendError::Full(_) => "full",
@@ -139,10 +147,14 @@ impl LoggingService {
         saveLocation: impl AsRef<Path>,
         sdToken: CancellationToken,
     ) -> Result<(Self, LogSender), io::Error> {
+        // AsRef<Path> accepts types such as String, &str, and PathBuf through a borrowed path view.
+        // join appends a path component using the platform's path rules.
         let logDir = saveLocation.as_ref().join("logs");
         let current = logDir.join("silima.log");
         let previous = logDir.join("silima.previous.log");
 
+        // await yields control while Tokio performs I/O. ? then extracts a successful Result or
+        // exits this constructor with the error.
         fs::create_dir_all(&logDir).await?;
         if fs::try_exists(&current).await? {
             if fs::try_exists(&previous).await? {
@@ -176,11 +188,15 @@ impl LoggingService {
     ///
     /// Returns serialization or write failures as I/O errors.
     async fn writeEntry(&mut self, entry: LogEntry) -> Result<(), io::Error> {
+        // map_err converts serialization errors into the I/O error type required by writeEntry.
+        // Borrow entry so it remains available for terminal output below.
         let mut line = serde_json::to_string(&entry).map_err(io::Error::other)?;
         line.push('\n');
         self.writer.write_all(line.as_bytes()).await?;
 
         // High-frequency gameplay information belongs in the file, not the terminal.
+        // An if after a match pattern is a guard, so only selected Info codes are suppressed. _
+        // catches the remaining severities.
         match entry.severity {
             Severity::Info if entry.code == ErrorCode::InputTransmitted as u16
                 || entry.code == ErrorCode::SessionStarted as u16
@@ -203,6 +219,8 @@ impl LoggingService {
     ///
     /// Returns an I/O error if entry serialization, writing, or flushing fails.
     pub async fn run(&mut self) -> Result<(), io::Error> {
+        // Wait on the log queue, flush timer, and cancellation token concurrently. MPSC recv
+        // returns Option<LogEntry>: None means no more entries can arrive.
         loop { tokio::select! {
             result = self.logRx.recv() => {
                 match result {
@@ -218,6 +236,8 @@ impl LoggingService {
 
         // Stop accepting new entries and finish all queued writes.
         self.logRx.close();
+        // while let combines a loop and pattern match; it extracts each queued entry until recv
+        // returns None, rather than testing for a separate sentinel.
         while let Some(entry) = self.logRx.recv().await {
             self.writeEntry(entry).await?;
         }

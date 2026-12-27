@@ -49,6 +49,8 @@ const CAPACITY      : usize     = 32;
 pub async fn initial_Startup() 
 {
     let sdToken = CancellationToken::new();
+    // Both handles refer to the same cancellation state. The router owns one and the server's
+    // graceful-shutdown future owns the other.
     let wsToken = sdToken.clone();
     let (bcTx, _bcRx) = broadcast::channel(CAPACITY);
     
@@ -68,6 +70,8 @@ pub async fn initial_Startup()
             .nest_service("/frontend", ServeDir::new("frontend"))
             .fallback_service(ServeDir::new("static/first-time-setup"));
 
+    // await resolves the bind Result; unwrap assumes it succeeded and will panic if the address is
+    // unavailable.
     let ft_listener = TcpListener::bind("127.0.0.1:42699")
         .await
         .unwrap();
@@ -99,6 +103,8 @@ async fn websocketHandler<FN, FUT>(
 ) -> FUT + Send + 'static, 
      FUT: Future<Output = ()> + Send + 'static, {
     // HTTP request
+    // The generic callback is moved into the upgrade closure, so its captured channels remain
+    // available after this function returns.
     ws.on_upgrade(move |ws: WebSocket| {
         handles(
             ws,         // websocket
@@ -143,6 +149,8 @@ pub async fn handleClient(
                     };
                     if recvJson["type"] != "config-set" { continue; }
                     
+                    // Use YamlReader rather than readYaml here because the latter requires the
+                    // credentials that setup is about to fill in. unwrap panics on a load failure.
                     let mut setConfig: Config = YamlReader().unwrap();
                     // let mut setConfig: Config = match readYaml() {
                     //     Ok(cfg) => { cfg }
@@ -152,6 +160,9 @@ pub async fn handleClient(
                     //         continue;
                     //     }
                     // };
+                    // The JSON strings are borrowed by as_str(). to_owned() makes independent
+                    // String values for the config; unwrap assumes required fields contain valid
+                    // strings.
                     setConfig.administration.name   
                         = recvJson["room-name"].as_str().unwrap().to_owned();
                     setConfig.paths.saves           

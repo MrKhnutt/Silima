@@ -56,6 +56,9 @@ pub async fn websocketHandler<FN, FUT>(
     logTx   : LogSender,
     watchOption : Option<WatchEndpoint>
 ) -> Response 
+    // Generic bounds describe the supplied handler: FN must be a callable that returns FUT, and FUT
+    // must be an async Future producing (). Send allows scheduling across threads; 'static means
+    // neither value may depend on short-lived borrowed data, not that it lives forever.
     where
         FN: Fn(
             WebSocket,
@@ -69,6 +72,8 @@ pub async fn websocketHandler<FN, FUT>(
         "WebSocket connection requested", None).emit(&logTx);
     bcTx.send(SilEvent::ServerMessage(MessageType::Info("Connection Request Received".to_string())));
     // HTTP request
+    // on_upgrade registers a callback for after the HTTP upgrade completes. move transfers the
+    // channel handles and token into it so they remain valid when the function returns.
     ws.on_upgrade(move |ws: WebSocket| {
         handles(
             ws,         // websocket
@@ -86,6 +91,8 @@ pub async fn websocketHandler<FN, FUT>(
 ///
 /// Returns the password-hashing error if the verifier cannot be generated.
 pub fn hashPassword(shaPassword: &str) -> Result<String, argon2::password_hash::Error> {
+    // Method chaining passes successive results along. ? extracts the successful password hash or
+    // returns the hashing error before converting it to String.
     let passwordHash = Argon2::default()
         .hash_password(shaPassword.as_bytes())?
         .to_string();
@@ -100,6 +107,8 @@ pub fn verifyPassword(
     receivedHash: &str,
     storedHash: &str
 ) -> bool {
+    // let-else extracts the Ok payload or takes the early-return path. A malformed stored hash
+    // produces false rather than a panic.
     let Ok(parsedHash) = PasswordHash::new(storedHash) else {
         return false;
     };

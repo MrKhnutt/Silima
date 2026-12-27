@@ -18,12 +18,17 @@ use Gamemode::Paused as curr_state;
 /// Returns on mode changes or cancellation; closure of the event channel triggers application
 /// shutdown.
 pub(super) async fn governance(state: &mut Gamestate) {
+    // Unlike active modes, this select! has no timer tick branch. It still waits for events and
+    // either cancellation token; the watch branch returns to the mode dispatcher when the selection
+    // changes.
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { tokio::select! {
         _ = state.sdToken.cancelled() => { break; }
         _ = state.waRx.changed() => { break; }
         _ = state.gmToken.cancelled() => { break; }
         result = state.bcRx.recv() => { match result {
                 Ok(event) => { 
+                    // Passing &event borrows it so common membership and input handling can use it
+                    // without consuming the event needed for the match below.
                     if state.handleCommonEvent(&event) { continue; }
                     match event {
                         SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {

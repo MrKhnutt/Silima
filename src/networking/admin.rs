@@ -25,6 +25,8 @@ use crate::{
 /// Converts a server message into the browser's severity label and text. Ping messages use the
 /// informational level.
 fn logMessage(message: MessageType) -> (&'static str, String) {
+    // Each enum variant has a String payload. Match extracts that owned string in msg and returns a
+    // tuple whose first element is a static severity label.
     match message {
         MessageType::Critical(msg) => ("critical", msg),
         MessageType::Error(msg) => ("error", msg),
@@ -62,6 +64,8 @@ async fn sendAdmin(
     logTx: &LogSender,
     json: String,
 ) -> bool {
+    // select! is an expression. The send branch produces its Result; cancellation returns false
+    // from the helper without waiting for the send.
     let result = tokio::select! {
         _ = token.cancelled() => return false,
         result = sender.send(Message::Text(json.into())) => result,
@@ -90,6 +94,8 @@ pub async fn handleClient(
     logTx: LogSender,
     waTx: Option<WatchEndpoint>,
 ) {
+    // Destructure the socket into independent outgoing and incoming halves, both mutable because
+    // advancing the stream or sending through the sink changes its state.
     let (mut wsSender, mut wsReceiver) = socket.split();
     let mut bcRx = bcTx.subscribe();
     let mut verified = false;
@@ -98,10 +104,18 @@ pub async fn handleClient(
         "Admin connected", None).emit(&logTx);
     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin connected".into())));
 
+    // A loop label lets nested code explicitly break out of this outer connection loop (break
+    // 'connection) instead of only the nearest loop.
     'connection: loop {
+        // Wait for an incoming socket frame, authenticated broadcast event, or shutdown. The
+        // selected branch yields Option<String>: Some is sent below; None means no response is
+        // needed.
         let response = tokio::select! {
             _ = token.cancelled() => break,
             result = wsReceiver.next() => {
+                // next() returns Option<Result<Message, _>>: None means the stream ended, Err means
+                // a receive failure, and Ok wraps a frame. Nested patterns extract the text in one
+                // step.
                 let text = match result {
                     Some(Ok(Message::Text(text))) => text,
                     Some(Err(e)) => {
@@ -114,6 +128,9 @@ pub async fn handleClient(
                 };
                 let msg: Value = match serde_json::from_str(&text) {
                     Ok(value) => value,
+                    // A match guard adds a condition to a pattern: this error arm runs only after
+                    // authentication, while the next Err arm handles unauthenticated malformed
+                    // JSON.
                     Err(_) if verified => {
                         let response = rejectCommand(&logTx, "Invalid administrator JSON");
                         if !sendAdmin(&mut wsSender, &token, &logTx, response).await {
@@ -127,11 +144,15 @@ pub async fn handleClient(
                         continue;
                     },
                 };
+                // get returns Option<&Value>. and_then calls as_str only for Some and flattens its
+                // Option result, so missing or non-string fields become None without an unwrap.
                 let kind = msg.get("type").and_then(Value::as_str);
                 let value = msg.get("value");
 
                 if !verified {
                     if kind != Some("password-request") { continue; }
+                    // Match a tuple containing the optional digest and configuration Result at
+                    // once. Only (Some, Ok) supplies both values for verification.
                     verified = match (value.and_then(Value::as_str), config::readYaml().await) {
                         (Some(sha), Ok(cfg)) => networking::verifyPassword(sha, &cfg.administration.password),
                         (_, Err(e)) => {
@@ -177,9 +198,13 @@ pub async fn handleClient(
                         None
                     }
                     Some("vote-state") => {
+                        // Chain Option operations: read a number, find its exact mode ID, then
+                        // reject Meritocracy. Any missing, invalid, or filtered value becomes None.
                         let mode = value.and_then(Value::as_u64)
                             .and_then(Gamemode::fromId)
                             .filter(|mode| *mode != Gamemode::Meritocracy);
+                        // Match both the optional mode and the borrowed watch endpoint. Borrowing
+                        // &waTx preserves the sender for later commands on this connection.
                         match (mode, &waTx) {
                             (Some(mode), Some(WatchEndpoint::Sender(tx))) => {
                                 if tx.send(mode).is_ok() {
@@ -198,6 +223,8 @@ pub async fn handleClient(
                     }
                     Some("set-voting-period") => {
                         match value.and_then(Value::as_u64) {
+                            // The guard enforces an inclusive range after extracting the integer,
+                            // so the conversion to usize below is limited to a valid period.
                             Some(period) if (1..=86_400_000).contains(&period) => {
                                 LogEntry::new(Task::Networking, Severity::Info, ErrorCode::AdminCommand,
                                     format!("Administrator requested voting period {period} ms"), None).emit(&logTx);
@@ -210,8 +237,12 @@ pub async fn handleClient(
                     _ => Some(rejectCommand(&logTx, "Unrecognized administrator command.")),
                 }
             }
+            // This select! branch has a precondition: the broadcast receiver is not polled by this
+            // branch until authentication succeeds.
             event = bcRx.recv(), if verified => {
                 match event {
+                    // The | pattern handles either event with the same binding and response; no
+                    // additional serialization is needed because both already carry JSON.
                     Ok(SilEvent::AdminSnapshot(json)) | Ok(SilEvent::PollUpdate(json)) => Some(json),
                     Ok(SilEvent::SelectedInput(button)) => {
                         Some(protocol::adminMessage("selected-input", button.asStr()))
@@ -251,6 +282,8 @@ pub async fn handleClient(
             }
         };
 
+        // Only Some contains a message to send. None is the normal outcome for events or commands
+        // with no immediate response.
         if let Some(json) = response {
             if !sendAdmin(&mut wsSender, &token, &logTx, json).await {
                 break;
