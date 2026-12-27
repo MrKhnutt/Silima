@@ -1,5 +1,26 @@
+/**
+ * @file Presentation layer for the administrator dashboard.
+ * Renders server snapshots and poll events, manages local form edits, table sorting, status
+ * notices, and navigation. This module does not send WebSocket commands or determine the actual
+ * gameplay state.
+ */
+
+/**
+ * Looks up a required element by its DOM ID.
+ * @param {string} id - Element ID.
+ * @returns {HTMLElement|null} The matching element.
+ */
 const $ = id => document.getElementById(id);
+/**
+ * Updates an element's text without interpreting the value as HTML.
+ * @param {string} id - Required element ID.
+ * @param {*} value - Text to display.
+ */
 const text = (id, value) => { $(id).textContent = value; };
+/**
+ * Display descriptions of mode rules, including intended rules for modes whose server
+ * implementations are placeholders.
+ */
 const descriptions = {
     Anarchy: "Execute the latest valid input during each interval.",
     Democracy: "Select the most popular input; ties are random.",
@@ -10,14 +31,26 @@ const descriptions = {
     Polyarchy: "Random selection weighted inversely by vote count.",
     Isocracy: "Adjust each student's voting power based on their previous success."
 };
+/**
+ * RetroPad button names indexed by their numeric protocol IDs.
+ */
 const buttons = ["B", "Y", "Select", "Start", "Up", "Down", "Left", "Right", "A", "X", "L", "R"];
 
+/**
+ * Maintains the administrator dashboard's local presentation state and renders messages received
+ * from the server.
+ */
 export class AdminView {
+    /**
+     * Initializes the dashboard's DOM references and state, derives the student URL, and
+     * registers navigation, sorting, editing, log clearing, and copying handlers.
+     */
     constructor() {
         this.modes = new Map();
         this.snapshot = null;
         this.lastActiveMode = null;
         this.authenticated = false;
+        // Track unsent edits separately from the server's authoritative snapshot.
         this.modeDirty = false;
         this.periodDirty = false;
         this.logCount = 0;
@@ -27,6 +60,7 @@ export class AdminView {
         this.selectedMode = $("mode-select");
         this.periodInput = $("period-input");
 
+        // The student service uses a separate port on the same host.
         const studentURL = new URL(window.location.href);
         studentURL.port = "42699";
         studentURL.pathname = "/";
@@ -82,6 +116,10 @@ export class AdminView {
         });
     }
 
+    /**
+     * Shows the selected section and marks its navigation item as current.
+     * @param {string} name - ID of the view panel.
+     */
     openSection(name) {
         document.querySelectorAll("[data-view]").forEach(button => {
             if (button.dataset.view === name) button.setAttribute("aria-current", "page");
@@ -90,12 +128,22 @@ export class AdminView {
         document.querySelectorAll(".view-panel").forEach(panel => { panel.hidden = panel.id !== name; });
     }
 
+    /**
+     * Updates the connection status indicator and network detail label.
+     * @param {string} status - CSS status token.
+     * @param {string} label - Human-readable connection state.
+     */
     setConnection(status, label) {
         $("connection").dataset.status = status;
         text("connection-label", label);
         text("network-status", label);
     }
 
+    /**
+     * Updates authentication state, resets the displayed session on disconnect, and updates
+     * available controls.
+     * @param {boolean} authenticated - Whether this connection is authenticated.
+     */
     setAuthenticated(authenticated) {
         this.authenticated = authenticated;
         if (!authenticated) {
@@ -113,6 +161,11 @@ export class AdminView {
         this.updateControls();
     }
 
+    /**
+     * Replaces the available mode list with the server-provided registry, retaining a
+     * still-valid unapplied selection when possible.
+     * @param {{id: number, name: string}[]} modes - Mode IDs and labels.
+     */
     setModes(modes) {
         if (!Array.isArray(modes)) return;
         const selection = this.selectedMode.value;
@@ -132,11 +185,20 @@ export class AdminView {
         this.updateControls();
     }
 
+    /**
+     * Displays the description associated with the currently selected mode, or a prompt when no
+     * mode is selected.
+     */
     updateModeDescription() {
         const name = this.selectedMode.value === "" ? null : this.modes.get(Number(this.selectedMode.value));
         text("mode-description", name ? descriptions[name] ?? "Select this gamemode to use its configured voting rules." : "Choose a gamemode.");
     }
 
+    /**
+     * Finds a mode to restore after Paused, preferring the remembered active mode and falling
+     * back to a valid non-Paused selection.
+     * @returns {number|null} Mode ID to request, or null if none is available.
+     */
     resumeMode() {
         if (this.modes.has(this.lastActiveMode)) return this.lastActiveMode;
         const selected = Number(this.selectedMode.value);
@@ -144,6 +206,10 @@ export class AdminView {
         return null;
     }
 
+    /**
+     * Enables commands only when authentication and required state are available, and updates
+     * the pause/resume label.
+     */
     updateControls() {
         const ready = this.authenticated && !!this.snapshot;
         const paused = this.snapshot?.modeName === "Paused";
@@ -158,9 +224,16 @@ export class AdminView {
         $("shutdown-server").disabled = !this.authenticated;
     }
 
+    /**
+     * Renders a fresh authoritative runtime snapshot, including mode, voting period, voter
+     * count, and configuration fields.
+     * Preserves pending local edits until the server confirms them or the active mode changes.
+     * @param {Object} snapshot - The server's admin-state payload.
+     */
     renderSnapshot(snapshot) {
         if (!snapshot || !Number.isInteger(snapshot.mode) || typeof snapshot.modeName !== "string") return;
         const previous = this.snapshot;
+        // A mode change invalidates old poll results and any pending form edits.
         const changed = previous?.mode !== snapshot.mode;
         const paused = snapshot.modeName === "Paused";
         if (!paused) this.lastActiveMode = snapshot.mode;
@@ -190,6 +263,11 @@ export class AdminView {
         this.updateControls();
     }
 
+    /**
+     * Renders the current voter registry using the selected sort column and direction. Empty
+     * values always sort last; IDs break ties.
+     * @param {{id: number, power: number, registeredName?: string, screenName?: string}[]|null} voters - Voter records, or null before receiving state.
+     */
     renderStudents(voters) {
         this.students = voters;
         const { key, direction } = this.studentSort;
@@ -238,11 +316,20 @@ export class AdminView {
         $("student-list").replaceChildren(rows);
     }
 
+    /**
+     * Displays the last selected controller input.
+     * @param {string} value - Button label provided by the server.
+     */
     renderInput(value) {
         if (typeof value !== "string") return;
         text("emulation-input", value.toUpperCase());
     }
 
+    /**
+     * Renders valid poll entries in server order, marking the first entry as the selected input.
+     * Bar widths are normalized to the largest displayed count.
+     * @param {{id: number, count: number}[]} votes - Button IDs and vote counts.
+     */
     renderPoll(votes) {
         const list = $("poll-list");
         const valid = Array.isArray(votes) ? votes.filter(vote => Number.isInteger(vote.id) && vote.id >= 0 && vote.id < buttons.length && Number.isFinite(vote.count) && vote.count >= 0) : [];
@@ -251,6 +338,7 @@ export class AdminView {
             text("poll-status", "Awaiting results");
             return;
         }
+        // Prevent a division by zero while scaling bars relative to the largest shown count.
         const max = Math.max(1, ...valid.map(vote => vote.count));
         const rows = document.createDocumentFragment();
         valid.forEach((vote, index) => {
@@ -275,6 +363,12 @@ export class AdminView {
         text("poll-status", "Selected: " + buttons[valid[0].id].toUpperCase());
     }
 
+    /**
+     * Prepends a live diagnostic entry and retains at most 100 entries in the browser.
+     * Timestamps reflect browser receipt time, not persistent log timestamps.
+     * @param {string} level - Severity label.
+     * @param {string} message - Diagnostic text.
+     */
     addLog(level, message) {
         const list = $("log-list");
         if (typeof message !== "string") return;
@@ -297,11 +391,20 @@ export class AdminView {
         if (this.logCount > 100) { list.lastElementChild.remove(); this.logCount--; }
     }
 
+    /**
+     * Displays the server version in the dashboard and footer.
+     * @param {string} version - Server package version.
+     */
     showVersion(version) {
         text("version", version);
         text("footer-version", "v" + version);
     }
 
+    /**
+     * Creates a placeholder node for an empty dashboard panel.
+     * @param {string} message - Text to display.
+     * @returns {HTMLParagraphElement} Placeholder element.
+     */
     empty(message) {
         const p = document.createElement("p");
         p.className = "empty-state";
@@ -309,6 +412,12 @@ export class AdminView {
         return p;
     }
 
+    /**
+     * Shows a temporary notification for five seconds, replacing any previously scheduled
+     * dismissal.
+     * @param {string} message - Notification text.
+     * @param {boolean} [error=false] - Whether to use error styling.
+     */
     notice(message, error = false) {
         const notice = $("notice");
         notice.dataset.error = String(error);
