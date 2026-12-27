@@ -1,3 +1,9 @@
+/**
+ * @file Administrator WebSocket transport and command bindings.
+ * This module owns the connection and authentication state, while AdminView owns DOM rendering.
+ * The server remains authoritative for mode, voting period, voter registry, and selected inputs.
+ */
+
 import { AdminView } from "./admin-view.js";
 
 const $ = id => document.getElementById(id);
@@ -8,11 +14,19 @@ const error = $("password-error");
 const unlock = $("unlock");
 const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
 let socket;
+// Authentication is scoped to the current connection and must be repeated after reconnecting.
 let authenticated = false;
 let reconnectTimer;
 let refreshTimer;
 let shuttingDown = false;
 
+/**
+ * Sends a command envelope only when the socket is open and the client is authenticated, except
+ * for the login request.
+ * @param {string} type - Protocol command discriminator.
+ * @param {*} [value] - Optional command payload.
+ * @returns {boolean} Whether the message was submitted to the socket. This is not confirmation that the server accepted the command.
+ */
 function send(type, value) {
     if (socket?.readyState !== WebSocket.OPEN || (!authenticated && type !== "password-request")) {
         view.notice("The administrator connection is not available.", true);
@@ -22,12 +36,21 @@ function send(type, value) {
     return true;
 }
 
+/**
+ * Clears the password field and opens the authentication dialog if needed.
+ * @param {string} [message=''] - Optional status or error message.
+ */
 function openLogin(message = "") {
     password.value = "";
     error.textContent = message;
     if (!login.open) login.showModal();
 }
 
+/**
+ * Starts an administrator WebSocket connection to the current host.
+ * Prompts for authentication on connection, routes authenticated server events to the view, and
+ * reconnects after disconnection unless shutdown was explicitly requested.
+ */
 function connect() {
     if (shuttingDown) return;
     clearTimeout(reconnectTimer);
@@ -40,6 +63,7 @@ function connect() {
         openLogin();
         password.focus();
     });
+    // Reset local session state and stop the refresh timer before scheduling reconnect.
     socket.addEventListener("close", () => {
         authenticated = false;
         view.setAuthenticated(false);
@@ -59,6 +83,7 @@ function connect() {
         try { message = JSON.parse(event.data); }
         catch { view.addLog("warning", "Unrecognized message from server."); return; }
         if (!message || typeof message.type !== "string") return;
+        // Handle the authentication response before the normal authenticated-message gate.
         if (message.type === "password-response") {
             unlock.disabled = false;
             if (message.value === true) {
@@ -77,6 +102,7 @@ function connect() {
             return;
         }
         if (!authenticated) return;
+        // Dispatch authoritative server messages to the rendering layer.
         switch (message.type) {
             case "gamemodes": view.setModes(message.value); break;
             case "admin-state": view.renderSnapshot(message.value); break;
@@ -90,6 +116,7 @@ function connect() {
     });
 }
 
+// Submit a SHA-256 digest rather than logging or sending the plaintext password.
 $("password-form").addEventListener("submit", event => {
     event.preventDefault();
     if (unlock.disabled) return;
@@ -99,6 +126,7 @@ $("password-form").addEventListener("submit", event => {
 });
 login.addEventListener("cancel", event => event.preventDefault());
 
+// Request a mode change; the next state snapshot determines the displayed active mode.
 $("mode-form").addEventListener("submit", event => {
     event.preventDefault();
     if (view.selectedMode.value === "") return;
@@ -108,6 +136,7 @@ $("mode-form").addEventListener("submit", event => {
         view.notice("Gamemode change requested.");
     }
 });
+// Validate the requested period against the server's positive millisecond range.
 $("period-form").addEventListener("submit", event => {
     event.preventDefault();
     const period = Number(view.periodInput.value);
@@ -120,6 +149,7 @@ $("period-form").addEventListener("submit", event => {
         view.notice("Voting period change requested.");
     }
 });
+// Toggle between the server's Paused mode and the last available active selection.
 $("pause-toggle").addEventListener("click", () => {
     const paused = view.snapshot?.modeName === "Paused";
     const pauseMode = [...view.modes].find(([, name]) => name === "Paused")?.[0];
@@ -127,6 +157,7 @@ $("pause-toggle").addEventListener("click", () => {
     if (mode === null || mode === undefined) return;
     if (send("vote-state", mode)) send("request-state");
 });
+// Only disable reconnects after a confirmed shutdown request has been submitted.
 $("shutdown-server").addEventListener("click", () => {
     if (window.confirm("Shut down Silima and disconnect all students?") && send("shutdown")) {
         shuttingDown = true;

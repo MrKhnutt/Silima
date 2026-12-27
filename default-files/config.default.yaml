@@ -1,46 +1,72 @@
-# config.yaml
+# Embedded defaults used to create or recover config.yaml. Edit the working config.yaml for a particular installation.
+# Blank name, credential verifier, or save path triggers first-time setup.
 administration:
+  # Instance name used to construct the local mDNS hostname.
   name: ""
+  # Stored Argon2 verifier; setup fills this in. Do not place a plaintext password here.
   password: ""
 
+# Options for the separate SVG standardization utility.
 svg:
+  # Output icon dimensions (pixels), numeric precision, color, and opacity.
   elements:
     size: "256"
     precision: 4
     color: "#000000"
     opacity: "1.0"
 
+  # Metadata and comment removal during SVG optimization.
   optimization:
     remove-metadata: true
     strip-comments: true
 
+# Paths used by session logging and asset utilities. Relative paths are resolved from the
+# working directory.
 paths:
+  # Base directory for logs and future saved data. The configuration file itself remains in the
+  # working directory.
   saves: ""
+  # Background icon directory and local Python dependency directory name.
   dir:
     icons: "media/background/"
     pyLibs: "libs"
 
+  # Generated asset manifest filename.
   files:
     manifest: "manifest.json"
 
+# Settings shared by all governance modes.
 gamestate:
   poll-actions: 4       # displayed poll actions
   ms-input: 40          # press length
+  # Planned duration of a student-selected governance session; not yet used by the runtime.
   govern-session-length: 300  # full time for govern session
 
 
+# Reusable YAML anchor. Each gamemode inherits these settings and may override individual
+# values.
 server-defaults: &server-defaults
+  # Time between vote-resolution cycles in milliseconds; use a positive integer.
   voting-period: 2000
+  # Planned eligibility for student gamemode elections.
   votable: true         # able to select by clients
+  # Planned administrative toggle for an eligible mode.
   vote-active: true     # toggled by admin to be seen, subset of votable
+  # Planned shortened session using fractional-length as the divisor.
   fractional-session: false   # shorter than listed
   fractional-length: 3        # divisor for govern session
+  # Configured preference for reporting poll results. Currently exposed in admin snapshots; not
+  # enforced by the shared poll publisher.
   polling: true
 
+# Per-mode overrides. Placeholder algorithms inherit their settings but currently execute Paused
+# behavior.
 gamemode-defaults:
   democracy-defaults:
     <<: *server-defaults
 
+  # Latest valid input is processed at the configured interval; immediate dispatch is not yet
+  # implemented.
   anarchy-defaults:
     <<: *server-defaults
     polling: false  # pending implementation of circular poll
@@ -48,6 +74,7 @@ gamemode-defaults:
     fractional-length: 1.5
     fractional-session: true
 
+  # No selected inputs are submitted while paused.
   pause-defaults:
     <<: *server-defaults
     polling: false
@@ -72,6 +99,9 @@ gamemode-defaults:
   meritocracy-defaults:
     <<: *server-defaults
 
+  # Initial mode ID (unknown numeric IDs fall back to Paused).
+  # 0 Democracy, 1 Anarchy, 2 Paused, 3 Sortition, 4 Hegemony,
+  # 5 Heterodoxy, 6 Polyarchy, 7 Isocracy, 8 Meritocracy.
   initial-state: 0
-  # 0 is democracy, 1 is anarcy, 2 is paused
+  # IDs must stay consistent with the Gamemode enum in src/core/events.rs.
 

@@ -1,3 +1,6 @@
+# Builds the distributable Silima packages and their PDF documentation.
+# Manual runs build downloadable artifacts; pushes of v-prefixed tags additionally publish a
+# GitHub release.
 name: Silima Release
 
 on:
@@ -6,6 +9,7 @@ on:
     tags:
       - "v*"
 
+# The final release job needs write access to repository contents.
 permissions:
   contents: write
 
@@ -14,6 +18,7 @@ env:
 
 jobs:
   
+  # Generate both documents once on Linux, then share the PDFs with the platform build jobs.
   documentation:
     runs-on: ubuntu-latest
 
@@ -31,6 +36,7 @@ jobs:
             texlive-latex-extra \
             texlive-fonts-recommended
 
+      # Embed the source ref, commit SHA, and UTC build timestamp in the generated PDFs.
       - name: Generate release information
         env:
           RELEASE_VERSION: ${{ github.ref_name }}
@@ -62,6 +68,8 @@ jobs:
           path: Silima-Game-Content-Usage.pdf
           if-no-files-found: error
   
+  # Build the same source revision for Windows and Linux, after the documentation artifacts are
+  # available.
   build:
     needs: documentation
     strategy:
@@ -91,10 +99,11 @@ jobs:
           name: silima-usage-documentation
           path: .
 
+      # Cargo runs build.rs to regenerate asset manifests and embed build fingerprints.
       - name: Build release
         run: cargo build --release --verbose
 
-      # ---------------- Windows ----------------
+      # Windows package: executable, browser assets, reference documents, and optional configuration.
 
       - name: Package Windows release
         if: runner.os == 'Windows'
@@ -146,7 +155,7 @@ jobs:
           name: silima-windows-x64
           path: silima-windows-x64.zip
 
-      # ---------------- Linux ----------------
+      # Linux package: the same distributable contents in a gzip-compressed tar archive.
 
       - name: Package Linux release
         if: runner.os == 'Linux'
@@ -178,12 +187,15 @@ jobs:
           path: silima-linux-x64.tar.gz
 
 
+  # Only tag pushes publish a GitHub release. Manual runs stop after producing workflow
+  # artifacts.
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
 
     steps:
+      # Merge the build artifacts into one directory for attaching to the release.
       - name: Download release packages
         uses: actions/download-artifact@v8
         with:

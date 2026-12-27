@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<!-- First-time local configuration form, served by the temporary setup WebSocket service. -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -21,9 +22,13 @@
         <p class="subtitle">First-Time Setup</p>
     </header>
 
+    <!--
+        setup.js intercepts submission, hashes the password, and sends the configuration fields
+        over the WebSocket rather than posting the form normally.
+    -->
     <form class="setup-form" method="POST" action="/setup" id="setup-form">
 
-        <!-- Room Name -->
+        <!-- Room name used for local discovery; HTML constrains the accepted hostname-like input. -->
         <div class="form-group">
             <label for="room-name">Room Name</label>
 
@@ -41,6 +46,10 @@
                 Used to identify this Silima instance on your local network.
             </p>
 
+            <!--
+                Hostname preview only; JavaScript normalizes the displayed name without rewriting
+                the submitted text.
+            -->
             <p class="address-preview">
                 Address:
                 <code id="address-preview">silima-feanor.local:42699</code>
@@ -48,7 +57,7 @@
         </div>
 
 
-        <!-- Password -->
+        <!-- Password field; the submit handler sends its SHA-256 digest to the setup service. -->
         <div class="form-group">
             <label for="password">Administrator Password</label>
 
@@ -66,7 +75,7 @@
         </div>
 
 
-        <!-- Save Location -->
+        <!-- Suggested platform-specific directory for generated data; it is submitted as entered. -->
         <div class="form-group">
             <label for="save-location">Save Location</label>
 
@@ -83,7 +92,7 @@
         </div>
 
 
-        <!-- License -->
+        <!-- Client-side required license and security acknowledgments; these values are not included in the config-set message. -->
         <div class="license-box">
             <label class="checkbox-label">
                 <input
@@ -116,6 +125,7 @@
         </div>
 
 
+        <!-- Native required-field and checkbox validation runs before the submit handler. -->
         <button type="submit" class="setup-button">
             Complete Setup
         </button>

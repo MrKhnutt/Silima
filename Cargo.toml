@@ -1,29 +1,48 @@
+# Application package metadata, including the version exposed to clients by the Rust server.
 [package]
 name = "silima"
 version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-only"
 
+# Runtime dependencies for networking, governance, configuration, and service orchestration.
 [dependencies]
+# Creates and verifies stored administrator credentials from the browser-provided password
+# digest.
 argon2 = { version = "0.6.0", features = ["getrandom"] }
+# HTTP routing and WebSocket upgrades; futures-util provides asynchronous stream and sink
+# helpers.
 axum = { version = "0.8.9", features = ["ws"] }
 chrono = { version = "0.4.46", features = ["serde"] }
 dirs = "7.0.0"
 futures-util = "0.3.34"
+# Local address discovery and mDNS service advertisements.
 local-ip-address = "0.6.13"
 mdns-sd = "0.23.1"
+# Random vote selection and tie-breaking.
 rand = "0.10.2"
+# Serialization and deserialization for configuration, events, JSON messages, and log entries.
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+# Enum iteration for the numeric gamemode registry.
 strum = { version = "0.28.0", features = ["derive"] }
+# Derives the structured application error implementation.
 thiserror = "2.0.21"
+# Async runtime, channels, timers, network sockets and file I/O; tokio-util supplies
+# cancellation tokens.
 tokio = { version = "1.53.1", features = ["full"] }
 tokio-util = "0.7.20"
+# Static asset directory serving.
 tower-http = { version = "0.7.1", features = ["fs"] }
+# Opens local student, administrator, and setup pages.
 webbrowser = "1.2.4"
+# Windows resource support, also available to the build script through build-dependencies.
 winresource = "0.1.34"
+# Reads, writes, and resolves merge keys in YAML configuration.
 yaml_serde = "0.10.7"
 
+# Dependencies available to build.rs: SHA-256 asset fingerprints, hexadecimal encoding,
+# JSON manifests, and Windows icon resources.
 [build-dependencies]
 hex = "0.4.3"
 sha2 = "0.11.0"

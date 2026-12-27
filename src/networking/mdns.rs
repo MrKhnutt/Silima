@@ -1,3 +1,8 @@
+//! Local network service discovery using multicast DNS (mDNS).
+//!
+//! Discovery advertises already-bound TCP services; it does not replace their listeners. Failure
+//! to advertise is nonfatal because clients can still connect directly by IP address.
+
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -7,22 +12,45 @@ use crate::{SILIMA_BUILD_VER, core::{
     logging::{LogSender, LogEntry, Task, Severity},
 }};
 
+/// Owns a registered mDNS daemon and its asynchronous event monitor.
 pub struct MdnsService {
+    /// Daemon managing the service advertisement.
     daemon: ServiceDaemon,
+    /// Task that logs daemon errors until cancellation or monitor closure.
     monitor: JoinHandle<()>,
 }
 
+/// Requests daemon shutdown and awaits its monitor task, logging errors from either operation.
+///
+/// Cancel the associated token before calling this function so the monitor can exit even if its
+/// receiver remains open.
 pub async fn shutdownMdns(service: MdnsService, logTx: &LogSender) {
     if let Err(e) = service.daemon.shutdown() {
         LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::MdnsError,
             "Failed to shut down mDNS daemon", Some(e.to_string())).emit(logTx);
     }
+    // Awaiting the JoinHandle waits for the task itself to finish, not merely for the daemon
+    // shutdown command; an Err here indicates task failure.
     if let Err(e) = service.monitor.await {
         LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::MdnsError,
             "mDNS monitoring task failed", Some(e.to_string())).emit(logTx);
     }
 }
 
+/// Creates and registers a `_silima._tcp.local.` service with the supplied instance name and
+/// port. The generated hostname uses the lowercased instance name; addresses are detected
+/// automatically. TXT properties include the server version and the current `test` role.
+///
+/// Returns `None` if daemon creation, monitoring, service construction, or registration fails.
+/// `Some` means the registration request was accepted, not that discovery has been verified on
+/// the network.
+///
+/// The monitor task exits when the supplied cancellation token is cancelled or its event receiver
+/// closes.
+///
+/// # Panics
+///
+/// Panics if invoked outside a Tokio runtime when spawning the monitor.
 pub fn mdnsService(
     instance_name: &str,
     port: u16,
@@ -61,6 +89,8 @@ pub fn mdnsService(
         &format!("silima-{}.local.", instance_name.to_lowercase()),
         "",
         port,
+        // Borrow a slice spanning all the TXT property tuples. A slice carries a pointer and length
+        // without transferring ownership of the array.
         &properties[..],
     ) {
         Ok(service) => service.enable_addr_auto(),
@@ -81,8 +111,12 @@ pub fn mdnsService(
     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::MdnsRegistration,
         format!("mDNS registration requested for {instance_name} on port {port}"), None).emit(&logTx);
 
+    // Move the event receiver, token and logger into a scheduled async task. The returned
+    // JoinHandle allows the caller to await monitor completion later.
     let monitor = tokio::spawn(async move {
         loop {
+            // Wait for daemon events and cancellation at the same time. The monitor returns when
+            // either shutdown is requested or the receiver closes.
             tokio::select! {
                 _ = token.cancelled() => break,
                 result = receiver.recv_async() => match result {

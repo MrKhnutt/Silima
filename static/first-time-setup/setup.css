@@ -1,3 +1,7 @@
+/*
+ * First-time setup page styling: bounded form panel, stacked fields, supporting text, and
+ * acknowledgment controls.
+ */
 * {
     box-sizing: border-box;
 }
@@ -81,6 +85,10 @@ label {
     font-weight: 650;
 }
 
+/*
+ * Shared input styling for room name, password, and save path. Focus styles provide visual
+ * keyboard feedback.
+ */
 input[type="text"],
 input[type="password"] {
     width: 100%;
@@ -116,6 +124,7 @@ input[type="password"]:focus {
     font-size: 0.85rem;
 }
 
+/* Hostname preview updated by setup.js. */
 .address-preview {
     margin: 3px 0 0;
 
@@ -133,6 +142,7 @@ input[type="password"]:focus {
 
 /* License */
 
+/* Shared styling for license and security acknowledgment checkboxes. */
 .license-box {
     padding: 16px;
 

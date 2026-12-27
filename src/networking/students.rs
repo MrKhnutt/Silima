@@ -1,3 +1,9 @@
+//! Student controller WebSocket service.
+//!
+//! Each live connection is assigned a numeric client ID and forwards controller button labels
+//! into the session event bus. The gameplay service owns the voter registry and validates the
+//! buttons; emulator transmission is handled separately.
+
 #![allow(non_snake_case)]
 
 // dependencies
@@ -24,11 +30,16 @@ use crate::{
     SilEvent,
 };
 
-/// Creates a websocket that facilitates connection between the provided webpage
-/// in ./admin
-/// 
-/// This function is normally provided to ```Networking::websocketHandler``` as the
-/// handler arguement
+/// Allocates a client ID, sends the ID and server version to the controller, then publishes a
+/// connection event to register the voter.
+///
+/// Receives JSON input messages and forwards their button labels with the server-assigned client
+/// ID. A missing or non-string label uses the invalid-button sentinel. A controller fingerprint
+/// mismatch is logged once per connection but does not prevent voting.
+///
+/// Publishes a disconnection event after the initialized connection ends. A normal disconnect
+/// does not cancel the session; a shutdown signal cancels the shared token. The optional watch
+/// endpoint is unused, and poll events are not forwarded to the student socket.
 pub async fn handleClient(
     socket: WebSocket, 
     token   : CancellationToken,
@@ -36,9 +47,14 @@ pub async fn handleClient(
     logTx   : LogSender,
     _wa     : Option<WatchEndpoint>
 ){
+    // fetch_add increments the counter atomically and returns its previous value, so concurrent
+    // connections can claim IDs without a mutex. Relaxed ordering is sufficient for this counter
+    // alone; u16 can eventually wrap.
     let userID = ATOMIC_ID.fetch_add(1, Ordering::Relaxed);
     let mut bcRx = bcTx.subscribe();
 
+    // Destructure the WebSocket into a mutable outgoing sink and incoming stream. Each half can be
+    // advanced independently.
     let (
         mut wsSender, // Messages TO the student
         mut wsReceiver    // Messages FROM the student
@@ -47,6 +63,8 @@ pub async fn handleClient(
     // Establish websocket; a failed send is not recoverable by retrying
     // indefinitely on the same connection.
     for package in [protocol::assignUserID(userID), protocol::sendVersion()] {
+        // Wait on either cancellation or sending this handshake package. The send branch yields a
+        // Result; cancellation returns from the handler immediately.
         let result = tokio::select! {
             _ = token.cancelled() => return,
             result = wsSender.send(Message::Text(package.into())) => result,
@@ -66,10 +84,14 @@ pub async fn handleClient(
     let mut versionWarning = false;
 
     // begin process loop
+    // select! handles incoming frames, broadcast events, and shutdown concurrently. One ready
+    // branch executes for each iteration.
     loop{ tokio::select! {
         result = wsReceiver.next() => {
             // decode input from websocket
             match result {
+                // The stream yields Option<Result<Message, _>>. This nested pattern handles only a
+                // successful text frame and binds its text; None and errors are handled below.
                 Some(Ok(Message::Text(text))) => {
                     let recvJson: Value = match serde_json::from_str(&text) {
                         Ok(text)    => { text }
@@ -83,6 +105,8 @@ pub async fn handleClient(
                             continue;
                         }
                     };
+                    // as_str returns Option<&str>; unwrap_or supplies a default for a missing or
+                    // non-string JSON field, unlike unwrap which would panic.
                     let recvHash = recvJson["hash"].as_str().unwrap_or("");
                     if SILIMA_BUILD_JS_HASH != recvHash && !versionWarning {
                         versionWarning = true;
@@ -96,10 +120,16 @@ pub async fn handleClient(
                     }
 
                     // match type of received information and process
+                    // match produces a Result indicating whether the message type was handled. Some
+                    // binds a present string; None also covers missing and incorrectly typed
+                    // fields.
                     let error = match recvJson["type"].as_str() {
                         Some("input") => {
                             let _ = bcTx.send(SilEvent::Input(Input{
                                 clientId : userID,
+                                // as_str borrows the label, unwrap_or substitutes the
+                                // invalid-button label when absent, and into() converts it into the
+                                // owned String required by Input.
                                 input    : recvJson["value"]
                                                 .as_str()
                                                 .unwrap_or(Button::Invalid.asStr())
@@ -134,6 +164,8 @@ pub async fn handleClient(
                 // Any other result
                 Some(Ok(msg)) => {
                     // Ping and pong are normal websocket control frames.
+                    // matches! evaluates a pattern and yields a bool. | accepts either control
+                    // frame, and _ ignores its payload.
                     if matches!(msg, Message::Ping(_) | Message::Pong(_)) { continue; }
                     LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::InvalidClientMessage,
                         format!("Unexpected message from {userID}"), None).emit(&logTx);
@@ -161,6 +193,8 @@ pub async fn handleClient(
                     token.cancel();
                     break;
                 }
+                // Lagged means this receiver fell behind the bounded broadcast buffer and skipped
+                // entries. It can continue; Closed instead means no further events can arrive.
                 Err(broadcast::error::RecvError::Lagged(count)) => {
                     LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::NetworkLagged,
                         format!("Client {userID} missed {count} broadcast messages"), None).emit(&logTx);

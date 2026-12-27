@@ -1,3 +1,9 @@
+/**
+ * @file First-time configuration form and WebSocket submission.
+ * Collects the room name, save path, and password digest for the temporary loopback setup
+ * server. The backend writes the configuration and controls when the setup server shuts down.
+ */
+
 const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 const wsAddress = `${wsProtocol}//${window.location.host}/ws`;
 const ws = new WebSocket(wsAddress);
@@ -9,12 +15,14 @@ const address      = document.getElementById("address-preview");
 const saveLocation = document.getElementById("save-location");
 const password     = document.getElementById("password");
 
+// Use browser platform information to suggest a save-location string; this does not expand or
+// validate filesystem paths.
 const platform =
     navigator.userAgentData?.platform ??
     navigator.platform ??
     "";
 
-// OS based logic
+// Suggest a platform-specific save path.
 if (platform.toLowerCase().includes("win")) {
     saveLocation.value = "%APPDATA%\\Silima";
 }
@@ -35,6 +43,7 @@ ws.addEventListener("error", (event) => {
     console.error("WebSocket error:", event);
 });
 
+// Preview a normalized local hostname without changing the actual submitted room-name field.
 roomName.addEventListener("input", () => {
     let name = roomName.value
         .toLowerCase()
@@ -46,7 +55,8 @@ roomName.addEventListener("input", () => {
             : "silima-feanor.local";
 });
 
-// form transmission
+// Hash the password and submit the configuration to the setup server. No password plaintext is
+// included in the message.
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
@@ -62,6 +72,8 @@ form.addEventListener("submit", async (event) => {
     }));
 });
 
+// Handle optional success/error responses. The current Rust setup handler writes the
+// configuration and closes without sending these messages.
 ws.addEventListener("message", (event) => {
     let data = JSON.parse(event.data);
     switch(data.type) {

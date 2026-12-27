@@ -1,3 +1,7 @@
+/*
+ * Shared pixel font loaded from the bundled media assets; font-display: swap allows a fallback
+ * while loading.
+ */
 @font-face {
     font-family: Pixel;
     src: url("../../media/font/PixelFont7-G02A.ttf");
@@ -6,6 +10,7 @@
     font-display: swap;
 }
 
+/* Fixed version and client build fingerprint display populated by common.js. */
 .silima-version {
     position: fixed;
     bottom: 20px;
