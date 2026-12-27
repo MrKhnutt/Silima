@@ -1,3 +1,8 @@
+//! Local network service discovery using multicast DNS (mDNS).
+//!
+//! Discovery advertises already-bound TCP services; it does not replace their listeners. Failure
+//! to advertise is nonfatal because clients can still connect directly by IP address.
+
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -7,11 +12,18 @@ use crate::{SILIMA_BUILD_VER, core::{
     logging::{LogSender, LogEntry, Task, Severity},
 }};
 
+/// Owns a registered mDNS daemon and its asynchronous event monitor.
 pub struct MdnsService {
+    /// Daemon managing the service advertisement.
     daemon: ServiceDaemon,
+    /// Task that logs daemon errors until cancellation or monitor closure.
     monitor: JoinHandle<()>,
 }
 
+/// Requests daemon shutdown and awaits its monitor task, logging errors from either operation.
+///
+/// Cancel the associated token before calling this function so the monitor can exit even if its
+/// receiver remains open.
 pub async fn shutdownMdns(service: MdnsService, logTx: &LogSender) {
     if let Err(e) = service.daemon.shutdown() {
         LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::MdnsError,
@@ -23,6 +35,20 @@ pub async fn shutdownMdns(service: MdnsService, logTx: &LogSender) {
     }
 }
 
+/// Creates and registers a `_silima._tcp.local.` service with the supplied instance name and
+/// port. The generated hostname uses the lowercased instance name; addresses are detected
+/// automatically. TXT properties include the server version and the current `test` role.
+///
+/// Returns `None` if daemon creation, monitoring, service construction, or registration fails.
+/// `Some` means the registration request was accepted, not that discovery has been verified on
+/// the network.
+///
+/// The monitor task exits when the supplied cancellation token is cancelled or its event receiver
+/// closes.
+///
+/// # Panics
+///
+/// Panics if invoked outside a Tokio runtime when spawning the monitor.
 pub fn mdnsService(
     instance_name: &str,
     port: u16,

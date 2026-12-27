@@ -1,5 +1,8 @@
-//! - **Anarchy:** Inputs are processed as they are received,
-//!   without vote aggregation.
+//! Latest-input gameplay mode.
+//!
+//! Unlike the planned immediate-input behavior, the current implementation retains the most
+//! recent valid input from a registered client and submits it when the interval ticks. Other
+//! votes still feed poll reporting.
 
 use crate::SilEvent;
 use crate::emulation::button::Button;
@@ -16,15 +19,22 @@ use tokio::{time, sync::broadcast};
 
 use Gamemode::Anarchy as curr_state;
 
+/// Reserved baseline voting power; currently unused.
 const POWER: u32 = 1;
+/// Reserved mode-specific offset for gameplay error codes.
 const   ERROR_ADDER: u16 = (curr_state as u16) * 10;
 
+/// Receives inputs and remembers the most recent valid button. On each timer tick with an active
+/// input, publishes the poll, clears votes, submits the remembered button, and resets it.
+///
+/// Returns when the mode changes, either token is cancelled, or the event channel closes.
+/// Positive administrator period updates replace the interval.
 pub(super) async fn governance(state: &mut Gamestate) {
     let mut activeInput: Button = Button::Invalid;
-    // sortition gamemode
+    // Keep the most recent registered input until the next timer tick.
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { 
         tokio::select! {
-            // input received
+            // Receive a session event.
             result = state.bcRx.recv() => { match result {
                 Ok(event) => { 
                     if let SilEvent::Input(input) = &event {
@@ -59,7 +69,7 @@ pub(super) async fn governance(state: &mut Gamestate) {
                     break;
                 }
             }}
-            // voting period comes due
+            // Submit at most one input per interval.
         _ = state.interval.tick() => {
             if activeInput == Button::Invalid { continue; }
             // transmit poll

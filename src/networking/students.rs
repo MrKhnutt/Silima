@@ -1,3 +1,9 @@
+//! Student controller WebSocket service.
+//!
+//! Each live connection is assigned a numeric client ID and forwards controller button labels
+//! into the session event bus. The gameplay service owns the voter registry and validates the
+//! buttons; emulator transmission is handled separately.
+
 #![allow(non_snake_case)]
 
 // dependencies
@@ -24,11 +30,16 @@ use crate::{
     SilEvent,
 };
 
-/// Creates a websocket that facilitates connection between the provided webpage
-/// in ./admin
-/// 
-/// This function is normally provided to ```Networking::websocketHandler``` as the
-/// handler arguement
+/// Allocates a client ID, sends the ID and server version to the controller, then publishes a
+/// connection event to register the voter.
+///
+/// Receives JSON input messages and forwards their button labels with the server-assigned client
+/// ID. A missing or non-string label uses the invalid-button sentinel. A controller fingerprint
+/// mismatch is logged once per connection but does not prevent voting.
+///
+/// Publishes a disconnection event after the initialized connection ends. A normal disconnect
+/// does not cancel the session; a shutdown signal cancels the shared token. The optional watch
+/// endpoint is unused, and poll events are not forwarded to the student socket.
 pub async fn handleClient(
     socket: WebSocket, 
     token   : CancellationToken,

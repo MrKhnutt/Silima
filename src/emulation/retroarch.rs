@@ -1,3 +1,10 @@
+//! RetroArch Network RetroPad integration.
+//!
+//! The service subscribes to selected gameplay inputs and sends a UDP press/release pair for each
+//! button, holding the button for the configured duration. It uses an already-running RetroArch
+//! instance: this module does not manage the emulator process or distribute game content. Inputs
+//! are transmitted sequentially by the service and UDP delivery is not acknowledged.
+
 #![allow(non_snake_case)]
 
 use serde_json::Value::Null;
@@ -29,21 +36,39 @@ use crate::{
 };
 use crate::emulation::button::Button;
 
+/// Owns the local UDP socket, remote controller destination, event subscription, configuration,
+/// logger, and shutdown token.
 pub struct RetroArchService {
+    /// Destination address including RetroArch's UDP port.
     udpAddress  : String,
+    /// Bound UDP socket used to send controller packets.
     udpSocket   : UdpSocket,
 
+    /// Shared producer handle retained by the service.
     bcTx        : broadcast::Sender<SilEvent>,
+    /// Subscription to application events, including selected inputs.
     bcRx        : broadcast::Receiver<SilEvent>,
 
+    /// Loaded configuration, including the button hold duration.
     config      : config::Config,
+    /// Structured log sender for transmission and service diagnostics.
     logTx       : LogSender,
 
+    /// Session cancellation token.
     token       : CancellationToken
 }
 impl RetroArchService {
+    /// Local port string; zero asks the operating system to allocate an ephemeral port.
     const SOCKET: &'static str = "0";
 
+    /// Binds a UDP socket on `udpIP` and subscribes to application events.
+    ///
+    /// The `udpAddress` is the remote RetroArch destination; the socket's local port is chosen
+    /// automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `SilError` with `UdpBindFailed` if the local socket cannot be bound.
     pub async fn new(
         udpIP       : String,
         udpAddress  : String,
@@ -74,6 +99,11 @@ impl RetroArchService {
         })
         
     }
+    /// Consumes the service and transmits each selected button until the session is cancelled.
+    ///
+    /// Transmission failures and lagged event messages are logged. A closed broadcast channel
+    /// cancels the session and terminates the loop. The press/release pair is processed before
+    /// the next event is received.
     pub async fn run(mut self) {
         LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::ServiceStarted,
             format!("RetroArch service targeting {}", self.udpAddress), None).emit(&self.logTx);
@@ -106,6 +136,13 @@ impl RetroArchService {
         LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::ServiceStopped,
             "RetroArch service stopped", None).emit(&self.logTx);
     }
+    /// Sends a button press, waits for the configured hold time, and sends the release.
+    ///
+    /// The hold duration is `config.gamestate.ms_input` in milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `SilError` if packet construction or either UDP transmission fails.
     pub async fn sendInput(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         self.press(button).await?;
         time::sleep(Duration::from_millis(self.config.gamestate.ms_input)).await;
@@ -113,6 +150,11 @@ impl RetroArchService {
 
         Ok(())
     }
+    /// Encodes and sends the pressed state for the supplied button.
+    ///
+    /// # Errors
+    ///
+    /// Returns invalid-input or UDP transmission errors.
     async fn press(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         let packet = Self::raPacker(button, true)?;
 
@@ -127,6 +169,11 @@ impl RetroArchService {
 
         Ok(())
     }
+    /// Encodes and sends the released state for the supplied button.
+    ///
+    /// # Errors
+    ///
+    /// Returns invalid-input or UDP transmission errors.
     async fn release(&self, button  : impl Into<i32> + Copy) -> Result<(), SilError> {
         let packet = Self::raPacker(button, false)?;
 
@@ -141,6 +188,16 @@ impl RetroArchService {
 
         Ok(())
     }
+    /// Encodes a button and press state into a 20-byte RetroPad packet.
+    ///
+    /// The native-endian fields are four 32-bit integers (port, device, index, button), followed
+    /// by a 16-bit press state and two zero padding bytes. Port and index are zero; device is the
+    /// RetroPad joypad identifier one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `SilError` for the invalid button sentinel, button IDs outside 0–11, or a press
+    /// state other than zero or one.
     fn raPacker(
         button  : impl Into<i32>,   
         press   : impl Into<i32>,   // true or false

@@ -1,3 +1,10 @@
+//! Temporary first-time configuration server.
+//!
+//! The setup interface binds to loopback, collects the room name, save directory, and password
+//! digest, and writes the configuration before the normal services start. Because the save
+//! directory is not yet known, failures here use standard error output rather than the session
+//! logger.
+
 use axum::{
     extract::ws::{WebSocketUpgrade, Message, WebSocket},
     response::Response,
@@ -23,12 +30,22 @@ use crate::{
     config::{Config, readYaml, writeYaml}, core::{config::YamlReader, events}, networking,
 };
 
+/// Build-time fingerprint of the Rust source.
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
+/// Build-time fingerprint of the student controller script.
 pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");
+/// Package version embedded by Cargo.
 pub const SILIMA_BUILD_VER: &str = env!("CARGO_PKG_VERSION");
 
+/// Capacity of the setup server's broadcast channel.
 const CAPACITY      : usize     = 32;
 
+/// Serves the setup page at `127.0.0.1:42699`, attempts to open it in the default browser, and
+/// awaits graceful shutdown when the setup token is cancelled.
+///
+/// # Panics
+///
+/// Panics if the temporary TCP listener cannot be bound.
 pub async fn initial_Startup() 
 {
     let sdToken = CancellationToken::new();
@@ -66,6 +83,8 @@ pub async fn initial_Startup()
 }
 // -> Result<Config, Box<dyn std::error::Error>>
 
+/// Upgrades a setup WebSocket request and invokes the supplied handler with the configuration
+/// channel and shutdown token.
 async fn websocketHandler<FN, FUT>(
     ws: WebSocketUpgrade, 
     bcTx    : broadcast::Sender<Config>,
@@ -89,6 +108,16 @@ async fn websocketHandler<FN, FUT>(
     })
 }
 
+/// Receives a `config-set` message, reads the existing YAML configuration, applies the room name
+/// and save location, hashes the password digest, and attempts to persist the changes.
+///
+/// The setup token is cancelled when the client handler exits, including on disconnect or a
+/// configuration-write failure reported to standard error.
+///
+/// # Panics
+///
+/// Panics if configuration loading or password hashing fails, or if required room-name or
+/// save-location fields are not strings.
 pub async fn handleClient(
     socket: WebSocket, 
     bcTx    : broadcast::Sender<Config>,

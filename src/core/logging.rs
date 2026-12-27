@@ -1,3 +1,11 @@
+//! Single-consumer, asynchronous session logging.
+//!
+//! Services clone a bounded MPSC sender and emit structured entries without awaiting disk I/O.
+//! The logging service owns the buffered file writer and rotates the current log to the previous
+//! session at startup. On normal channel closure it drains the queue and flushes the file. A full
+//! or closed channel falls back to terminal diagnostics; the resulting logs are diagnostic
+//! records, not a guaranteed audit trail.
+
 use serde::Serialize;
 use std::{io, path::Path, time::{Duration, SystemTime}};
 
@@ -8,38 +16,65 @@ use tokio_util::sync::CancellationToken;
 
 use super::error::{ErrorCode, SilError};
 
+/// Buffered writer flush interval in milliseconds.
 const FLUSH_INT: u64 = 1357;
+/// Maximum number of queued log entries.
 const CAPACITY: usize = 2048;
 
+/// Cloneable producer handle for the application's structured log queue.
 pub type LogSender = mpsc::Sender<LogEntry>;
 
+/// Subsystem associated with a log entry.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub enum Task {
+    /// Application initialization.
     Startup,
+    /// Logging service.
     Logging,
+    /// Configuration loading or management.
     Configuration,
+    /// Application lifecycle and coordination.
     Core,
+    /// RetroArch controller service.
     Emulation,
+    /// Governance and vote processing.
     Gameplay,
+    /// HTTP, WebSocket, and local discovery services.
     Networking,
 }
+/// Severity of a structured log entry.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub enum Severity {
+    /// Routine or informational event.
     Info,
+    /// Unexpected condition that may be recoverable.
     Warning,
+    /// Failed operation or service error.
     Error,
+    /// Serious failure, such as an unsuccessful application startup.
     Critical
 }
+/// Serializable diagnostic record written as one JSON line.
 #[derive(Debug, Serialize)]
 pub struct LogEntry {
+    /// System time at entry creation, rather than when written.
     pub timestamp       : SystemTime,
+    /// Originating subsystem.
     pub task            : Task,
+    /// Severity of the event.
     pub severity        : Severity,
+    /// Numeric event or error code.
     pub code            : u16,
+    /// Human-readable event description.
     pub description     : String,
+    /// Optional string representation of an underlying error.
     pub source          : Option<String>
 }
 impl LogEntry {
+    /// Creates an entry with the current system time and supplied event details.
+    ///
+    /// The numeric code and description accept values convertible to `u16` and `String`,
+    /// respectively.
     pub fn new(
         task: Task,
         severity: Severity,
@@ -55,6 +90,8 @@ impl LogEntry {
         source,
     }}
 
+    /// Converts a `SilError` into a log entry, preserving its code and description and formatting
+    /// any underlying cause.
     pub fn fromError(task: Task, severity: Severity, error: SilError) -> Self {
         Self::new(
             task, severity, error.code, error.description.into_owned(),
@@ -62,8 +99,10 @@ impl LogEntry {
         )
     }
 
-    /// Send without blocking input handling or governance on disk I/O.
-    /// If the logger cannot accept the entry, retain a console diagnostic.
+    /// Attempts to enqueue the entry without waiting for channel capacity or disk I/O.
+    ///
+    /// If the bounded channel is full or closed, writes a diagnostic including the rejected entry
+    /// to standard error instead.
     pub fn emit(self, logTx: &LogSender) {
         if let Err(error) = logTx.try_send(self) {
             eprintln!("Logging channel {}: {:?}", match &error {
@@ -74,13 +113,28 @@ impl LogEntry {
     }
 }
 
+/// Owns the receiver, buffered writer, flush timer, and cancellation token for a session log.
 pub struct LoggingService {
+    /// Buffered file writer for the current session.
     writer  : BufWriter<fs::File>,
+    /// Single receiver for entries submitted by all producer services.
     logRx   : mpsc::Receiver<LogEntry>,
+    /// Periodic flush timer for buffered writes.
     flush   : time::Interval,
+    /// Logger-specific cancellation token; normally channel closure controls shutdown.
     sdToken : CancellationToken,
 }
 impl LoggingService {
+    /// Creates the log directory, rotates any current log, and opens the new session log.
+    ///
+    /// Returns the logging service and its producer sender. Paths are relative to `saveLocation`,
+    /// with `logs/silima.log` and `logs/silima.previous.log` retaining the current and prior
+    /// session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error if the directory cannot be created, an existing log cannot be
+    /// rotated, or the current log cannot be opened.
     pub async fn new(
         saveLocation: impl AsRef<Path>,
         sdToken: CancellationToken,
@@ -112,6 +166,15 @@ impl LoggingService {
         }, tx))
     }
 
+    /// Serializes and appends one newline-delimited JSON entry to the buffer, then emits
+    /// appropriate terminal output.
+    ///
+    /// High-frequency informational gameplay and transmission events are retained in the file
+    /// without printing to the terminal.
+    ///
+    /// # Errors
+    ///
+    /// Returns serialization or write failures as I/O errors.
     async fn writeEntry(&mut self, entry: LogEntry) -> Result<(), io::Error> {
         let mut line = serde_json::to_string(&entry).map_err(io::Error::other)?;
         line.push('\n');
@@ -130,6 +193,15 @@ impl LoggingService {
         Ok(())
     }
 
+    /// Receives entries, periodically flushes the writer, and finishes when the producer channel
+    /// closes or cancellation is requested.
+    ///
+    /// On normal termination, closes the receiver, drains pending entries, writes a
+    /// service-stopped entry, and flushes the buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error if entry serialization, writing, or flushing fails.
     pub async fn run(&mut self) -> Result<(), io::Error> {
         loop { tokio::select! {
             result = self.logRx.recv() => {

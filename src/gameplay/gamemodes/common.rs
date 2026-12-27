@@ -1,3 +1,8 @@
+//! Common operations on the gameplay state.
+//!
+//! These helpers separate shared voter registration, vote handling, poll reporting, and
+//! administrative state from the algorithms used by individual modes.
+
 use std::{cmp::Reverse, collections::HashMap};
 
 use crate::{core::{
@@ -9,11 +14,15 @@ use crate::{core::{
 use super::Gamestate;
 
 impl Gamestate {
+    /// Registers a client with an empty vote and unit power; an existing registration is
+    /// preserved.
     pub(super) fn registerVoter(&mut self, uid: u16) {
         // Register voter
         self.voteMap.entry(uid).or_insert(Vote::new_user());
     }
 
+    /// Removes the client and its retained vote and power. Logs a warning if the client is
+    /// unknown.
     pub(super) fn removeVoter(&mut self, uid: u16) {
         // Remove voter
         if let None = self.voteMap.remove(&uid) {
@@ -22,6 +31,8 @@ impl Gamestate {
         }
     }
 
+    /// Replaces the latest vote of a registered client. Invalid buttons and unknown clients are
+    /// rejected and logged; voting power is preserved.
     pub(super) fn castVote(&mut self, uid: u16, input: Button) {
         if input == Button::Invalid {
             LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::InputInvalid,
@@ -37,12 +48,15 @@ impl Gamestate {
         }
     }
 
+    /// Resets all inputs to the no-vote sentinel while preserving the voter registry and power.
     pub(super) fn clearVotes(&mut self) {
         // Clear votes
         for vote in self.voteMap.values_mut() {
             vote.input = -1;
         }
     }
+    /// Counts registered clients' nonempty votes by button ID, without weighting by voting power
+    /// or modifying the registry.
     pub(super) fn countVotes(&self) -> HashMap<i32, i32> {
         let mut voteCount: HashMap<i32, i32> = HashMap::new();
 
@@ -54,6 +68,8 @@ impl Gamestate {
 
         voteCount
     }
+    /// Counts nonempty votes and resets every input in the same traversal, preserving
+    /// registration and power.
     pub(super) fn clearCountVotes(&mut self) -> HashMap<i32, i32> {
         let mut voteCount: HashMap<i32, i32> = HashMap::new();
 
@@ -66,6 +82,11 @@ impl Gamestate {
 
         voteCount
     }
+    /// Publishes the current raw vote totals, placing the selected input first and sorting other
+    /// inputs by descending count. The list is truncated to `poll_actions`; a missing winner is
+    /// logged instead.
+    ///
+    /// Call before clearing votes. This helper does not check the mode's `polling` option.
     pub(super) fn publishPoll(&mut self, winningId: i32) {
         let voteCount = self.countVotes();
         let Some(&winningCount) = voteCount.get(&winningId) else {
@@ -97,12 +118,16 @@ impl Gamestate {
                 "Failed to serialize poll", Some(e.to_string())).emit(&self.logTx),
         }
     }
+    /// Converts the selected numeric ID to a button and publishes a `SelectedInput` event for the
+    /// emulator service. Logs failed broadcasts.
     pub(super) fn submitInput(&mut self, winningId: i32) {
         if let Err(e) = self.bcTx.send(SilEvent::SelectedInput(Button::from(winningId as u8))) {
             LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::ServiceFailed,
                 "Failed to publish selected input", Some(e.to_string())).emit(&self.logTx);
         }
     }
+    /// Returns `true` when no clients are registered or no registered client has voted,
+    /// publishing an informational message for the idle cycle.
     pub(super) fn if_idle(&mut self) -> bool {
         if self.voteMap.is_empty() {
             self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
@@ -117,7 +142,8 @@ impl Gamestate {
                 .to_string())));
         true
     }
-    /// Snapshot the authoritative runtime state for the administrator.
+    /// Publishes an authoritative snapshot of the mode, session settings, voter IDs and powers,
+    /// and active interval. Voters are sorted by ID; Paused reports a null period.
     pub(super) fn publishAdminState(&self) {
         let mut voters: Vec<_> = self.voteMap.iter().collect();
         voters.sort_by_key(|(id, _)| **id);
@@ -144,6 +170,7 @@ impl Gamestate {
         ));
     }
 
+    /// Logs a requested voting period update, treating a zero duration as invalid.
     pub(super) fn logVotePeriod(&self, period: usize) {
         if period == 0 {
             LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::InvalidVotePeriod,
@@ -154,16 +181,23 @@ impl Gamestate {
         }
     }
 
+    /// Logs the number of events skipped by a lagging broadcast receiver with the current mode's
+    /// error code.
     pub(super) fn logMissedMessages(&self, count: u64) {
         LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::MissedMessages.forGamemode(self.state),
             format!("{:?} missed {count} broadcast messages", self.state), None).emit(&self.logTx);
     }
 
+    /// Logs closure of the gameplay event stream. The caller determines shutdown behavior.
     pub(super) fn logClosedBroadcast(&self) {
         LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::RecvClosed.forGamemode(self.state),
             format!("{:?} broadcast channel closed", self.state), None).emit(&self.logTx);
     }
 
+    /// Handles client connection, disconnection, input, and state snapshot requests.
+    ///
+    /// Returns `true` for a recognized event so the mode can skip further processing; other
+    /// events remain available for mode-specific handling.
     pub(super) fn handleCommonEvent(&mut self, event: &SilEvent) -> bool {
         match event {
             SilEvent::ClientConnected(uid) => {

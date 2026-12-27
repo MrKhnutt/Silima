@@ -1,3 +1,11 @@
+//! YAML configuration schema, persistence, and startup recovery.
+//!
+//! The application reads `config.yaml` from its working directory, resolves YAML merge keys, and
+//! deserializes the result into typed configuration structures. Missing required credentials
+//! invoke first-time setup; unreadable or malformed configurations may be regenerated from the
+//! embedded default template. Some schema fields describe planned governance behavior rather than
+//! currently enforced settings.
+
 #![allow(clippy::needless_return)]
 
 use serde::{Deserialize, Serialize};
@@ -6,88 +14,142 @@ use yaml_serde::{Value as yamlValue};
 use super::error::{SilError, ErrorCode};
 use crate::networking::setup;
 
+/// Server identity and shared administrator credentials.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct AdminOptions {
+    /// Configured instance name used for local service discovery.
     pub name    :   String,
+    /// Stored Argon2 password verifier; not the administrator's plaintext password.
     pub password:   String,
 }
+/// Optional SVG asset standardization and optimization settings.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct Svg {
+    /// Element properties such as size, color, opacity, and precision.
     elements        : yamlValue,
+    /// Metadata removal and comment stripping options for asset processing.
     optimization    : yamlValue,
 }
 
+/// Filesystem locations used by logging and the asset utilities.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct Paths {
+    /// Base directory for generated session logs and saved files.
     pub saves   : String,
+    /// Directory settings consumed by the asset utility.
     pub dir     : yamlValue,
+    /// File naming settings, including the asset manifest.
     pub files   : yamlValue,
 }
 
+/// Gameplay settings shared across gamemodes, independent of the active mode.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct Gamestate {
+    /// Maximum number of entries included in a poll report.
     pub poll_actions    : usize,
+    /// RetroArch button hold duration in milliseconds.
     pub ms_input        : u64,
+    /// Base governance session duration for planned gamemode elections.
     pub govern_session_length : usize,
 }
 
+/// Per-gamemode defaults declared in the YAML schema.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct ServerOptions {
+    /// Interval between input-selection cycles, in milliseconds.
     pub voting_period   : u64,
 
+    /// Whether the mode is eligible for planned student gamemode elections.
     pub votable                 : bool,
+    /// Whether the eligible mode is enabled for the planned election.
     pub vote_active             : bool,
     
+    /// Whether the mode is intended to use a shortened governance session.
     pub fractional_session      : bool,
+    /// Divisor for the planned shortened session; fractional values are supported.
     pub fractional_length       : f64,
 
+    /// Configured polling preference, currently included in administrator snapshots.
     pub polling         : bool,
 }
 
+/// Default settings for each gamemode and the initial mode identifier.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct GamemodeDefaults {
+    /// Democracy mode configuration.
     pub democracy_defaults  : ServerOptions,    // 0
+    /// Anarchy mode configuration.
     pub anarchy_defaults    : ServerOptions,    // 1
+    /// Paused mode configuration.
     pub pause_defaults      : ServerOptions,    // 2
+    /// Sortition mode configuration.
     pub sortition_defaults  : ServerOptions,    // 3
+    /// Hegemony mode configuration.
     pub hegemony_defaults   : ServerOptions,    // 4
+    /// Heterodoxy mode configuration.
     pub heterodoxy_defaults : ServerOptions,    // 5
+    /// Polyarchy mode configuration.
     pub polyarchy_defaults  : ServerOptions,    // 6
+    /// Isocracy mode configuration.
     pub isocracy_defaults   : ServerOptions,    // 7
+    /// Meritocracy mode configuration.
     pub meritocracy_defaults  : ServerOptions,  // 8
 
+    /// Numeric gamemode identifier used to initialize the watch channel.
     pub initial_state       : usize,
 }
 
+/// Complete deserialized application configuration.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub struct Config {
+    /// Server identity and password verifier.
     pub administration  : AdminOptions,
+    /// Asset standardization configuration.
     pub svg             : Svg,
+    /// Configured save and asset locations.
     pub paths           : Paths,
+    /// Gameplay settings common to all modes.
     pub gamestate       : Gamestate,
+    /// Mode-specific settings mapped from the YAML `gamemode-defaults` key.
     #[serde(rename = "gamemode-defaults")]
     pub gamemodeDefaults: GamemodeDefaults,
 }
 
+/// Location of the working configuration relative to the current directory.
 const CONFIG_PATH: &str = "./config.yaml";
+/// Default YAML template embedded into the executable at compile time.
 const DEFAULT_CONFIG: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/default-files/config.default.yaml"
 ));
 
+/// Writes a fresh copy of the embedded default configuration.
+///
+/// # Errors
+///
+/// Returns the filesystem error if the configuration cannot be written.
 fn remakeYaml() -> Result<(), std::io::Error> {
     match std::fs::write(CONFIG_PATH, DEFAULT_CONFIG) {
         Ok(_) => { return Ok(()); }
         Err(e) => { return Err(e); }
     };
 }
+/// Attempts to rename the invalid configuration to `config.yaml.broken`, then writes the default
+/// template.
+///
+/// The rename result is currently ignored; successful regeneration does not prove a backup was
+/// created.
+///
+/// # Errors
+///
+/// Returns the error from writing the replacement configuration.
 fn corruptedYaml() -> Result<(), std::io::Error> {
     let _ = std::fs::rename(
         CONFIG_PATH,
@@ -99,6 +161,12 @@ fn corruptedYaml() -> Result<(), std::io::Error> {
         Err(e) => { return Err(e); }
     };
 }
+/// Handles recognized configuration error codes by regenerating or replacing the YAML file.
+///
+/// # Errors
+///
+/// Returns a recovery error when writing defaults fails or the supplied error code is not
+/// recognized.
 pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
     match e.code as u16 {
         500 => {
@@ -142,6 +210,13 @@ pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
             })}
     }
 }
+/// Reads, parses, resolves YAML merge keys, and deserializes the configuration without checking
+/// credentials.
+///
+/// # Errors
+///
+/// Returns a `SilError` identifying the read, parse, merge, or schema-deserialization stage that
+/// failed.
 pub(crate) fn YamlReader () -> Result<Config, SilError> {
         let configText =  match std::fs::read_to_string(CONFIG_PATH) {
             Ok(result) => { result }
@@ -190,6 +265,14 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
     Ok(yamlConfig)
 }
 
+/// Loads the typed configuration and checks that the server name, password verifier, and save
+/// path are present.
+///
+/// This is a presence check rather than comprehensive semantic validation.
+///
+/// # Errors
+///
+/// Returns configuration read errors or `CredentialsIncomplete` when a required field is empty.
 pub async fn readYaml() -> Result<Config, SilError> {
     let mut cfg: Config;
     loop {
@@ -213,6 +296,11 @@ pub async fn readYaml() -> Result<Config, SilError> {
     }
     Ok(cfg)
 }
+/// Serializes the supplied configuration and writes it to the working YAML file.
+///
+/// # Errors
+///
+/// Returns a `SilError` if serialization or writing fails.
 pub fn writeYaml(config: &Config) -> Result<(), SilError> {
     let yamlText = match yaml_serde::to_string(config) {
         Ok(result) => { result }
@@ -238,6 +326,15 @@ pub fn writeYaml(config: &Config) -> Result<(), SilError> {
     Ok(())
 }
 
+/// Loads or recovers the configuration before session startup.
+///
+/// Attempts recovery up to ten times, invoking local first-time setup for incomplete credentials
+/// and otherwise applying `yamlCodeReader`. A final read determines whether configuration is
+/// ready.
+///
+/// # Errors
+///
+/// Returns an unrecoverable regeneration error or the final configuration validation error.
 pub async fn initializeConfig() -> Result<Config, SilError> {
     const MAX_RECOVERY_ATTEMPTS: usize = 10;
 

@@ -1,9 +1,19 @@
+//! Network-facing services and shared WebSocket authentication helpers.
+//!
+//! Student and administrator connections exchange JSON over WebSockets. First-time setup uses its
+//! own temporary server, while mDNS advertises the normal session on the local network.
+
 #![allow(non_snake_case)]
 
+/// Administrator connection handling and command routing.
 pub mod admin;
+/// mDNS service announcements and monitoring.
 pub mod mdns;
+/// Student controller connections and input forwarding.
 pub mod students;
+/// JSON message construction.
 pub mod protocol;
+/// Temporary first-time configuration server.
 pub mod setup;
 
 // dependencies
@@ -25,13 +35,19 @@ use crate::core::{
 };
 // use serde_json::{Value};
 
+/// An optional, direction-specific endpoint for a gamemode watch channel.
 pub enum WatchEndpoint {
+    /// Allows a handler to publish a new gamemode.
     Sender(watch::Sender<Gamemode>),
+    /// Allows a handler to observe the current gamemode.
     Receiver(watch::Receiver<Gamemode>),
 }
 
-/// A simple function that takes in a handler in the style of ```AdminWebsocket::handleClient``` as 
-/// it's main argument, the websocket is created and handed off to the functional parameter
+/// Upgrades an HTTP request to a WebSocket and transfers the socket, session channels,
+/// cancellation token, and optional watch endpoint to the supplied asynchronous handler.
+///
+/// Logs the upgrade request; authentication and message validation are the handler's
+/// responsibility.
 pub async fn websocketHandler<FN, FUT>(
     ws: WebSocketUpgrade, 
     bcTx    : broadcast::Sender<SilEvent>,
@@ -63,6 +79,12 @@ pub async fn websocketHandler<FN, FUT>(
         )
     })
 }
+/// Hashes the browser-provided password digest with Argon2 for storage as the configured
+/// credential verifier.
+///
+/// # Errors
+///
+/// Returns the password-hashing error if the verifier cannot be generated.
 pub fn hashPassword(shaPassword: &str) -> Result<String, argon2::password_hash::Error> {
     let passwordHash = Argon2::default()
         .hash_password(shaPassword.as_bytes())?
@@ -70,6 +92,10 @@ pub fn hashPassword(shaPassword: &str) -> Result<String, argon2::password_hash::
     Ok(passwordHash)
 }
 
+/// Verifies a received password digest against an Argon2 verifier. Returns `false` for malformed
+/// stored hashes or verification failures.
+///
+/// This verifies credentials; it does not encrypt the WebSocket connection.
 pub fn verifyPassword(
     receivedHash: &str,
     storedHash: &str

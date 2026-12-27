@@ -1,3 +1,9 @@
+//! Administrator WebSocket service.
+//!
+//! Each connection must authenticate before issuing session commands or receiving live state.
+//! Commands are translated into watch updates or broadcast events. The live browser log is
+//! assembled from session events rather than reading the persistent log file.
+
 #![allow(non_snake_case)]
 
 use axum::extract::ws::{Message, WebSocket};
@@ -16,6 +22,8 @@ use crate::{
     networking::{self, WatchEndpoint},
 };
 
+/// Converts a server message into the browser's severity label and text. Ping messages use the
+/// informational level.
 fn logMessage(message: MessageType) -> (&'static str, String) {
     match message {
         MessageType::Critical(msg) => ("critical", msg),
@@ -26,6 +34,7 @@ fn logMessage(message: MessageType) -> (&'static str, String) {
     }
 }
 
+/// Builds an `admin-log` envelope with a severity label and message.
 fn logPackage(level: &str, message: String) -> String {
     protocol::adminMessage("admin-log", serde_json::json!({
         "level": level,
@@ -33,16 +42,20 @@ fn logPackage(level: &str, message: String) -> String {
     }))
 }
 
+/// Builds an `admin-error` response containing the supplied message.
 fn adminError(message: &str) -> String {
     protocol::adminMessage("admin-error", message)
 }
 
+/// Logs a rejected administrator command and returns its serialized error response.
 fn rejectCommand(logTx: &LogSender, message: &str) -> String {
     LogEntry::new(Task::Networking, Severity::Warning, ErrorCode::AdminCommandRejected,
         message, None).emit(logTx);
     adminError(message)
 }
 
+/// Sends one JSON text frame while observing cancellation. Returns `false` on cancellation or a
+/// logged send failure.
 async fn sendAdmin(
     sender: &mut futures_util::stream::SplitSink<WebSocket, Message>,
     token: &CancellationToken,
@@ -61,8 +74,15 @@ async fn sendAdmin(
     true
 }
 
-/// Authenticate the administrator, then forward commands and actual session state.
-/// Closing the admin tab must not shut down the classroom session.
+/// Authenticates the administrator using the stored credential verifier, then forwards accepted
+/// commands and live session events.
+///
+/// Upon authentication, discards the pre-authentication event backlog, sends mode and version
+/// information, and requests fresh state. Vote periods must be whole milliseconds between one and
+/// 86,400,000; mode changes reject unknown IDs and Meritocracy.
+///
+/// Closing this connection does not shut down the classroom session. An explicit shutdown command
+/// or shutdown event cancels the shared token.
 pub async fn handleClient(
     socket: WebSocket,
     token: CancellationToken,
@@ -243,7 +263,9 @@ pub async fn handleClient(
     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info("Admin disconnected".into())));
 }
 
-/// Retained for the existing main.rs shutdown service.
+/// Listens for broadcast shutdown signals independently of administrator connections. Cancels the
+/// application on a shutdown signal, logs lagged events, and returns on cancellation or channel
+/// closure.
 pub async fn adminMessageParser(
     bcTx: broadcast::Sender<SilEvent>,
     token: CancellationToken,

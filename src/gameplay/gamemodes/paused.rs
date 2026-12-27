@@ -1,3 +1,9 @@
+//! Inactive gameplay mode.
+//!
+//! The service continues receiving session events and updating the voter registry while no
+//! emulator input is selected or submitted. The same routine currently backs the unfinished
+//! modes.
+
 use std::time::Duration;
 
 use tokio::{sync::broadcast, time};
@@ -6,6 +12,11 @@ use crate::{core::{error::{ErrorCode, SilError}, events::{AdminAction, Gamemode,
 
 use Gamemode::Paused as curr_state;
 
+/// Keeps shared membership, votes, administrative state requests, and period changes responsive
+/// without consuming interval ticks or submitting an input.
+///
+/// Returns on mode changes or cancellation; closure of the event channel triggers application
+/// shutdown.
 pub(super) async fn governance(state: &mut Gamestate) {
     while !state.sdToken.is_cancelled() && !state.gmToken.is_cancelled() { tokio::select! {
         _ = state.sdToken.cancelled() => { break; }

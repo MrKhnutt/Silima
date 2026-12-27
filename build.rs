@@ -1,3 +1,10 @@
+//! Cargo build script for source and asset manifests, build fingerprints, and Windows resources.
+//!
+//! The script recursively enumerates project files, derives short SHA-256 fingerprints for
+//! version comparison, and writes JSON manifests for browser assets. Cargo receives rerun
+//! directives and build-time environment variables consumed by the application. These short
+//! fingerprints are not release archive checksums.
+
 #![allow(non_snake_case)]
 #![allow(dead_code)]
 
@@ -8,16 +15,26 @@ use std::{
     path::Path,
 };
 
+/// Controls which paths are included in a manifest by substring matching.
 enum Extensions {
+    /// Includes only paths containing the supplied substring.
     One(String),
+    /// Excludes paths containing any of the supplied substrings.
     Many(Vec<String>),
 }
+/// Controls manifest generation and Cargo integration.
 struct ManifestOptions {
+    /// Exports the generated fingerprint as a Cargo build environment variable when hashing is
+    /// enabled.
     save    : bool,
+    /// Requests a rebuild when the input directory changes.
     rerun   : bool,
+    /// Hashes the sorted paths and their file contents.
     hash    : bool,
+    /// Writes a JSON manifest into the input directory.
     write   : bool,
     
+    /// Optional path substring filter.
     filter  : Option<Extensions>,
 } impl Default for ManifestOptions {
     fn default() -> Self {
@@ -32,6 +49,14 @@ struct ManifestOptions {
     }
 }
 
+/// Recursively appends file paths relative to `root` to `files`.
+///
+/// Directory entries are traversed without following symbolic links. Path separators are
+/// normalized to `/` for platform-independent manifests.
+///
+/// # Errors
+///
+/// Returns an I/O error if the directory cannot be read or an entry cannot be inspected.
 fn collectFiles(
     root: &Path,
     dir: &Path,
@@ -57,6 +82,15 @@ fn collectFiles(
     Ok(())
 }
 
+/// Generates a directory manifest and returns its four-character hexadecimal fingerprint.
+///
+/// The manifest contains sorted relative paths and an optional hash; its own `manifest.json` file
+/// is excluded to prevent self-referential fingerprints. If hashing is disabled, the returned
+/// fingerprint is empty.
+///
+/// # Errors
+///
+/// Returns an I/O error if input files cannot be read or the manifest cannot be written.
 fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io::Error>{
     const KB        : usize    = 8192;
     let hashHex     : String;
@@ -161,6 +195,13 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
     Ok(hashHex.to_string())
 }
 
+/// Generates manifests for source, student, administrator, and background asset directories.
+///
+/// Embeds the Windows icon when targeting Windows. Manifest failures are reported to Cargo.
+///
+/// # Panics
+///
+/// Panics if compilation of Windows resources fails.
 fn main() {
     const SRC_DIR   : &str  = "src";
     const CLIENT_DIR: &str  = "static/client-controller";
