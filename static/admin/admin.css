@@ -21,6 +21,7 @@
     --accent: #a32e42;
     --accent-hover: #bd3a50;
     --green: #86d5ae;
+    --update-red: #ff7979;
     --radius: 10px;
     --menu-height: 68px;
     --overview-height: 204px;
@@ -287,4 +288,11 @@ dialog label { font-size: 14px; font-weight: 600; }
 [data-view="logs"] { --explorer-icon: url("/media/icons/scroll-text.svg"); }
 [data-view="network"] { --explorer-icon: url("/media/icons/network.svg"); }
 [data-view="about"] { --explorer-icon: url("/media/icons/info.svg"); }
+
+/* Keep the About label and layout unchanged; only the icon signals an available update. */
+.explorer button[data-view="about"].update-available > span:first-child::before {
+    background-color: var(--update-red);
+}
+.update-notice { color: var(--update-red); font-weight: 600; margin-bottom: 12px; }
+.update-notice a { color: inherit; }
 

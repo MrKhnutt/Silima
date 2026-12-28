@@ -82,8 +82,8 @@ async fn sendAdmin(
 /// commands and live session events.
 ///
 /// Upon authentication, discards the pre-authentication event backlog, sends mode and version
-/// information, and requests fresh state. Vote periods must be whole milliseconds between one and
-/// 86,400,000; mode changes reject unknown IDs and Meritocracy.
+/// information and the update-check preference, and requests fresh state. Vote periods must be
+/// whole milliseconds between one and 86,400,000; mode changes reject unknown IDs and Meritocracy.
 ///
 /// Closing this connection does not shut down the classroom session. An explicit shutdown command
 /// or shutdown event cancels the shared token.
@@ -153,16 +153,20 @@ pub async fn handleClient(
                     if kind != Some("password-request") { continue; }
                     // Match a tuple containing the optional digest and configuration Result at
                     // once. Only (Some, Ok) supplies both values for verification.
-                    verified = match (value.and_then(Value::as_str), config::readYaml().await) {
-                        (Some(sha), Ok(cfg)) => networking::verifyPassword(sha, &cfg.administration.password),
+                    let (validPassword, checkForUpdates) = match (value.and_then(Value::as_str), config::readYaml().await) {
+                        (Some(sha), Ok(cfg)) => (
+                            networking::verifyPassword(sha, &cfg.administration.password),
+                            cfg.administration.check_for_updates,
+                        ),
                         (_, Err(e)) => {
                             // Do not log config contents, credential hashes, or raw login payloads.
                             LogEntry::new(Task::Configuration, Severity::Error, e.code,
                                 "Unable to read configuration for administrator authentication", None).emit(&logTx);
-                            false
+                            (false, false)
                         }
-                        _ => false,
+                        _ => (false, false),
                     };
+                    verified = validPassword;
                     if verified {
                         LogEntry::new(Task::Networking, Severity::Info, ErrorCode::AdminAuthenticated,
                             "Administrator authenticated", None).emit(&logTx);
@@ -176,7 +180,11 @@ pub async fn handleClient(
                     if verified {
                         // Drop events predating authentication and request the current registry.
                         bcRx = bcTx.subscribe();
-                        for package in [protocol::gamemodesPackage(), protocol::sendVersion()] {
+                        for package in [
+                            protocol::gamemodesPackage(),
+                            protocol::sendVersion(),
+                            protocol::updateCheckPackage(checkForUpdates),
+                        ] {
                             if !sendAdmin(&mut wsSender, &token, &logTx, package).await {
                                 break 'connection;
                             }

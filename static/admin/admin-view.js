@@ -157,6 +157,7 @@ export class AdminView {
             text("mode-caption", "Awaiting server");
             this.renderStudents(null);
             this.renderPoll([]);
+            this.showUpdate(null);
         }
         this.updateControls();
     }
@@ -400,6 +401,25 @@ export class AdminView {
     showVersion(version) {
         text("version", version);
         text("footer-version", "v" + version);
+    }
+
+    /**
+     * Marks the About icon and shows the newer release version above the repository details.
+     * A null version clears the notification; it never changes the selected section.
+     * @param {string|null} version - Available release tag, or null.
+     */
+    showUpdate(version) {
+        const about = document.querySelector('[data-view="about"]');
+        about.classList.toggle("update-available", Boolean(version));
+        if (version) {
+            about.setAttribute("aria-label", "About — new version available");
+            about.title = "New version available: " + version;
+        } else {
+            about.removeAttribute("aria-label");
+            about.removeAttribute("title");
+        }
+        text("update-version", version ? "A new version of Silima is available: " + version + "." : "");
+        $("update-notice").hidden = !version;
     }
 
     /**

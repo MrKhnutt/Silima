@@ -24,7 +24,16 @@ pub struct AdminOptions {
     pub name    :   String,
     /// Stored Argon2 password verifier; not the administrator's plaintext password.
     pub password:   String,
+    /// Whether authenticated administrators' browsers may check GitHub for new releases.
+    #[serde(default = "default_check_for_updates")]
+    pub check_for_updates: bool,
 }
+
+/// Keeps existing configuration files valid when the new setting is absent.
+fn default_check_for_updates() -> bool {
+    true
+}
+
 /// Optional SVG asset standardization and optimization settings.
 #[derive(serde::Deserialize, Serialize, Clone)]
 #[serde(rename_all = "kebab-case")]

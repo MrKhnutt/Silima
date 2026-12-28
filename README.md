@@ -116,6 +116,7 @@ Persistent settings are managed in `config.yaml`. See the [Configuration Referen
 
 - ✅ Administration Dashboard and Options Explorer
 - ✅ Administrator Authentication
+- ✅ Optional GitHub Release Notifications
 - ✅ Live Session Status and Voter Registry
 - ✅ Sortable Student Table
     - ⬜ Registered Name and Screen Name Data
@@ -177,6 +178,7 @@ Persistent settings are managed in `config.yaml`. See the [Configuration Referen
 - ⬜ Verify mDNS discovery and direct IP connections
 - ⬜ Verify voting modes, polling, and RetroArch input timing
 - ⬜ Validate Windows and Linux 0.2.0 builds
+- ⬜ Verify release notification, opt-out, and offline behavior
 
 </details>
 
@@ -186,6 +188,7 @@ Persistent settings are managed in `config.yaml`. See the [Configuration Referen
 - Real-time communication using WebSockets
 - Implemented gamemodes: Anarchy (interval-based), Democracy, Heterodoxy, Sortition, and Paused
 - Authenticated administration dashboard with live session state, voter registry, and poll reporting
+- Optional release availability notification in About (enabled by default; no automatic updates)
 - Configurable voting intervals and RetroArch button hold duration
 - Local mDNS service discovery, with direct IP connections as an alternative
 - Structured, local session logs with current and previous session retention
@@ -205,7 +208,7 @@ See the ToDo List above for features under development.
 
 ## Security
 
-Silima is designed to operate within a local network without requiring internet access, administrator privileges, student accounts, or personally identifying student information. Administrative commands require password authentication. Communication uses unencrypted HTTP and WebSocket connections, however, so the administrator interface should be restricted to trusted devices. Local session logs contain temporary client IDs, connection events, voting outcomes, errors, and administrative activity; Silima does not transmit these logs to an external service. See [SECURITY.md](SECURITY.md) and the Information Security Reference for deployment and data retention details.
+Silima is designed to operate within a local network without requiring internet access, administrator privileges, student accounts, or personally identifying student information. Administrative commands require password authentication. Communication uses unencrypted HTTP and WebSocket connections, however, so the administrator interface should be restricted to trusted devices. Local session logs contain temporary client IDs, connection events, voting outcomes, errors, and administrative activity; Silima does not transmit these logs to an external service. After successful administrator authentication, the administrator's browser optionally checks the public GitHub Releases API once per tab session; this check is enabled by default and can be disabled with `administration.check-for-updates: false`. No student or credential data is deliberately sent, and the check does not affect offline operation. See [SECURITY.md](SECURITY.md) and the Information Security Reference for deployment and data retention details.
 
 ## Documentation
 

@@ -21,15 +21,29 @@ Silima does not require an internet connection for
 normal operation, and updates may be downloaded separately
 and transferred to the host computer.
 
-\subsection{Future Update Notifications}
+\subsection{Optional Update Notifications}
 
-A future version of Silima may include an optional
-mechanism to notify administrators when a newer version
-is available.
+Following successful administrator authentication, the
+administrator's browser checks the latest regular release
+through the public GitHub API at
+\url{https://api.github.com/repos/MrKhnutt/Silima/releases/latest}.
+This is an optional HTTPS request, enabled by default. To
+opt out, set \texttt{administration.check-for-updates} to
+\texttt{false} in \texttt{config.yaml} and restart Silima
+before authenticating.
 
-Such functionality would only check for update
-availability. It would not automatically download,
-install, or execute new software.
+The browser attempts this check once per tab session, storing
+the attempted-check flag and returned release tag, if any, in
+session storage. If storage is unavailable, checking is limited
+to once per page load. The request times out after three seconds
+and is not retried. An unavailable or blocked GitHub connection
+does not interrupt normal operation. Student browsers and the
+Silima server do not make this request.
+
+If a newer regular release is available, the administrator's
+About icon and the update notification in the About panel turn
+red. The installed version is compared locally. The check does
+not automatically download, install, or execute new software.
 
 Automatic software updates are not planned.
 

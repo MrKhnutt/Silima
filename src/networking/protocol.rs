@@ -60,6 +60,15 @@ pub fn sendVersion() -> std::string::String {
         value: SILIMA_BUILD_VER
     }).unwrap()
 }
+/// Sends the authenticated administrator the configured update-check preference and installed
+/// version. The browser handles the optional request; the server never contacts GitHub.
+pub(crate) fn updateCheckPackage(enabled: bool) -> String {
+    adminMessage("update-check", serde_json::json!({
+        "enabled": enabled,
+        "version": SILIMA_BUILD_VER,
+    }))
+}
+
 /// Serializes the Boolean authentication result in a `password-response` message.
 pub fn passwordResponse(status: bool) -> std::string::String {
     serde_json::to_string( &JsonPackage {
