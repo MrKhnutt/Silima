@@ -284,11 +284,9 @@ pub async fn handleClient(
 
         // Only Some contains a message to send. None is the normal outcome for events or commands
         // with no immediate response.
-        if let Some(json) = response {
-            if !sendAdmin(&mut wsSender, &token, &logTx, json).await {
-                break;
-            }
-        }
+        if let Some(json) = response
+            && !sendAdmin(&mut wsSender, &token, &logTx, json).await 
+        { break; }
     }
 
     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::ClientDisconnected,

@@ -33,7 +33,7 @@ impl Gamestate {
         // Remove voter
         // remove returns Option<Vote>. If the ID was missing, None matches and the warning is
         // emitted; otherwise the removed value is discarded.
-        if let None = self.voteMap.remove(&uid) {
+        if self.voteMap.remove(&uid).is_none() {
             LogEntry::new(Task::Gameplay, Severity::Warning, ErrorCode::UnknownVoter,
                 format!("Attempted to remove unknown voter {uid}"), None).emit(&self.logTx);
         }
@@ -154,8 +154,8 @@ impl Gamestate {
     pub(super) fn if_idle(&mut self) -> bool {
         if self.voteMap.is_empty() {
             self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-                format!("There are no detected users connected for this cycle")
-                .to_string())));
+                "There are no detected users connected for this cycle"
+                    .to_string())));
             return true;
         // any stops at the first value for which the closure is true, so there is no need to
         // collect all nonempty votes just to check participation.
@@ -163,7 +163,7 @@ impl Gamestate {
             return false;
         }
         self.bcTx.send(SilEvent::ServerMessage(MessageType::Info(
-            format!("There are no detected input votes for this cycle")
+            "There are no detected input votes for this cycle"
                 .to_string())));
         true
     }

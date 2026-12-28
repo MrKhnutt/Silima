@@ -182,7 +182,7 @@ fn corruptedYaml() -> Result<(), std::io::Error> {
 pub fn yamlCodeReader(e: SilError) -> Result<(), SilError> {
     // In match patterns, a..=b includes both endpoints. Each arm must produce or return the
     // appropriate Result; _ catches anything not matched above.
-    match e.code as u16 {
+    match e.code {
         500 => {
             // log new generation
             match remakeYaml() {
@@ -295,12 +295,10 @@ pub(crate) fn YamlReader () -> Result<Config, SilError> {
 /// Returns configuration read errors or `CredentialsIncomplete` when a required field is empty.
 pub async fn readYaml() -> Result<Config, SilError> {
     let mut cfg: Config;
-    loop {
-        match YamlReader() {
-            Ok(config) => { cfg = config; break; }
-            Err(e) => {
-                return Err(e)
-            }
+    match YamlReader() {
+        Ok(config) => { cfg = config; }
+        Err(e) => {
+            return Err(e)
         }
     }
     if (

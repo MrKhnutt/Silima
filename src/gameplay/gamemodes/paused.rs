@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Inactive gameplay mode.
 //!
 //! The service continues receiving session events and updating the voter registry while no

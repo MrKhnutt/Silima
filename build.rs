@@ -97,6 +97,7 @@ fn collectFiles(
 /// Returns an I/O error if input files cannot be read or the manifest cannot be written.
 fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io::Error>{
     const KB        : usize    = 8192;
+    #[allow(clippy::needless_late_init)]
     let hashHex     : String;
 
     // collect all files
@@ -121,18 +122,12 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
         Some(Extensions::One(value)) => {
             // into_iter() consumes the old vector. filter() keeps matching elements, and collect()
             // builds the replacement vector. The |entry| syntax defines a closure (like a lambda).
-            fileNames = fileNames
-                .into_iter()
-                .filter(|entry| entry.contains(&value))
-                .collect();
+            fileNames.retain(|entry| entry.contains(&value));
         }
         // remove the files that have extensions X, Y and Z
         Some(Extensions::Many(values)) => {
             for ext in &values {
-                fileNames = fileNames
-                    .into_iter()
-                    .filter(|entry| !entry.contains(ext))
-                    .collect();
+                fileNames.retain(|entry| entry.contains(ext));
             };
         }
         // do nothing

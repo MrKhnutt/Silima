@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Reverse plurality voting: choose the button receiving the fewest nonzero votes.
 //!
 //! Buttons that receive no votes are not candidates. Ties between the least popular inputs are

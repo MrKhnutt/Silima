@@ -228,7 +228,7 @@ impl RetroArchService {
         if button == Button::Invalid as i32 {
             return Err(SilError {
                 code: ErrorCode::InputInvalid.into(),
-                description: format!("Invalid button passed into raPacker").into(),
+                description: "Invalid button passed into raPacker".into(),
                 source: None
             });
         }

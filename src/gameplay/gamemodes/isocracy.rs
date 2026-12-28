@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Isocracy
 //!
 //! Individual voting power is intended to double after a loss and be divided by three after a

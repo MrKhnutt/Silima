@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Plurality voting: choose the button receiving the greatest number of votes.
 //!
 //! Each registered voter contributes at most one current input. Ties between the most popular

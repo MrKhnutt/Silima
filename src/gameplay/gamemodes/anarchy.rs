@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Latest-input gameplay mode.
 //!
 //! Unlike the planned immediate-input behavior, the current implementation retains the most
@@ -54,6 +55,7 @@ pub(super) async fn governance(state: &mut Gamestate) {
                     // The shared handler also updates the voter registry and poll data. The most
                     // recent valid input was recorded above before this early continue.
                     if state.handleCommonEvent(&event) { continue; }
+                    
                     match event {
                         SilEvent::AdminMessage(AdminAction::VotePeriod(period)) => {
                             state.logVotePeriod(period);

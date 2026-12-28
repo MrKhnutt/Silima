@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Polyarchy
 //!
 //! Inputs are intended to be randomly selected with weights inversely proportional to their
@@ -38,10 +39,10 @@ fn selectVote(state: &mut Gamestate) -> Option<i32> {
             &mut rand::rng(), 
             |vote| (vote.power as f64).powf(state.settings.power_input_scale)) 
     {
-        return Some(winningInput.input);
+        Some(winningInput.input)
     } else {
-        return None;
-    };
+        None
+    }
 }
 
 /// Processes session events and positive voting-period updates until the mode changes or a

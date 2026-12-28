@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Meritocracy mode placeholder.
 //!
 //! Students are intended to earn input opportunities by completing typing exercises that satisfy

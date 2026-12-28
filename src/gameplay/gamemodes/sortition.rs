@@ -1,3 +1,4 @@
+#![allow(clippy::single_match)]
 //! Random selection of a cast vote.
 //!
 //! Every registered voter with a nonempty vote has an equal chance of selection, making each
