@@ -157,15 +157,10 @@ pub async fn handleClient(
                     setConfig.paths.saves           
                         = recvJson["save-location"].as_str().unwrap().to_owned();
                     
-                    if (setConfig.paths.saves.contains("~/.config")) {
-                        if let Some(mut cfgPath) = dirs::config_dir() {
-                            setConfig.paths.saves = 
-                                setConfig.paths.saves
-                                .replace("~/.config/", "");
-                            cfgPath.push(setConfig.paths.saves);
-                            setConfig.paths.saves = cfgPath.to_str().unwrap().into();
-                        };
-                    }
+                    if let Some(mut cfgPath) = dirs::config_dir() {
+                        cfgPath.push("silima");
+                        setConfig.paths.saves = cfgPath.to_str().unwrap().into();
+                    };
 
                     setConfig.administration.password 
                         = networking::hashPassword(

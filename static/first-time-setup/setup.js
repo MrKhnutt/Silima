@@ -24,10 +24,10 @@ const platform =
 
 // Suggest a platform-specific save path.
 if (platform.toLowerCase().includes("win")) {
-    saveLocation.value = "%APPDATA%\\Silima";
+    saveLocation.value = "%APPDATA%\\silima";
 }
 else {
-    saveLocation.value = "~/.config/Silima";
+    saveLocation.value = "~/.config/silima";
 }
 
 // console logging
