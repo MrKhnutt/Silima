@@ -57,6 +57,12 @@ pub struct Gamestate {
     pub ms_input        : u64,
     /// Base governance session duration for planned gamemode elections.
     pub govern_session_length : usize,
+    /// Exponential Scaler for endpoint governments
+    pub power_input_scale: f64,
+    /// Multiplictive scaler for client based governments
+    pub user_scale_up   : u32,
+    /// Multiplictive scaler for client based governments
+    pub user_scale_down : u32,
 }
 
 /// Per-gamemode defaults declared in the YAML schema.

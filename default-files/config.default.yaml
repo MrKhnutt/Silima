@@ -41,7 +41,9 @@ gamestate:
   ms-input: 40          # press length
   # Planned duration of a student-selected governance session; not yet used by the runtime.
   govern-session-length: 300  # full time for govern session
-
+  power-input-scale: 2.5
+  user-scale-up: 2
+  user-scale-down: 3
 
 # Reusable YAML anchor. Each gamemode inherits these settings and may override individual
 # values.
