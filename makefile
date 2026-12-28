@@ -43,4 +43,4 @@ usage-distributable:
 # old scripts/ location;
 # the embedded default template now lives under default-files/.
 reset-config:
-	cp scripts/config.default.yaml config.yaml
+	cp default-files/config.default.yaml config.yaml
