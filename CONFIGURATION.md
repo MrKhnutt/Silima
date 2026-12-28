@@ -34,8 +34,11 @@ If Silima cannot parse or deserialize the configuration, it attempts to preserve
 |---|---|---|---|
 | `administration.name` | String | Empty | Name of the server. Used to construct the local mDNS hostname `silima-<name>.local`. Choose a simple name consisting of letters, digits, or hyphens. |
 | `administration.password` | String | Empty | Stored administrator password verifier, generated through first-time setup. It is not the administrator's plaintext password. |
+| `administration.check-for-updates` | Boolean | `true` | Allow the authenticated administrator's browser to make a single optional GitHub release check per browser tab session. Set to `false` to opt out. Missing keys default to `true`. |
 
 For a server named `classroom`, the student interface can be reached at `http://silima-classroom.local:42699` and the administrator interface at `http://silima-classroom.local:42614`, where mDNS is available. Use the direct IP address displayed at startup if the local hostname does not resolve.
+
+If update checks are enabled, after successful authentication the administrator's browser requests the latest regular release from the public GitHub API. A newer version is indicated by a red About icon and a message in the About panel. The check times out after three seconds, does not retry, and does not download or install updates. Internet access is not required. See [SECURITY.md](SECURITY.md) for the external request and privacy details.
 
 Treat `config.yaml` and any backup containing the password verifier as sensitive. See [SECURITY.md](SECURITY.md) for administrative access and deployment recommendations.
 

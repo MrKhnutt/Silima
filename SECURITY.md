@@ -10,7 +10,7 @@ License: GPLv3
 
 ## Network Activity
 
-Silima is designed to operate over the local network. No internet connection or cloud service is required, and Silima does not send telemetry to external services.
+Silima is designed to operate over the local network. No internet connection or cloud service is required, and Silima does not send telemetry to external services. An optional update availability check is enabled by default.
 
 | Protocol | Port | Purpose |
 |---|---:|---|
@@ -20,6 +20,14 @@ Silima is designed to operate over the local network. No internet connection or 
 | UDP (mDNS) | 5353 | Local multicast service discovery |
 
 The student and administrator services listen on all IPv4 interfaces after first-time setup. Network administrators should allow student devices to reach only TCP 42699 and restrict TCP 42614 to the host and authorized administrative devices. UDP 55400 does not need to be exposed to student devices. mDNS is optional for direct IP connections and may be restricted by network policy.
+
+### Optional GitHub Release Check
+
+After successful administrator authentication, the administrator's browser attempts one outbound HTTPS GET to `https://api.github.com/repos/MrKhnutt/Silima/releases/latest` (TCP 443) per browser tab session. The student interface and the Silima server do not make this request. The installed version is compared locally with the latest regular (non-prerelease) release tag. No student data, gameplay inputs, logs, passwords, or installed version are included in the request; GitHub may receive ordinary request metadata, including the public IP address, browser information, and the CORS Origin (the local administrative URL's scheme, hostname, and port). The request omits credentials and the Referer header.
+
+The check times out after three seconds. If GitHub is unavailable, blocked by institutional policy, or returns an error, Silima does not retry or interrupt the session. Only the administrator's About panel indicates an available update; no updates are automatically downloaded or installed.
+
+To opt out, set `administration.check-for-updates: false` in `config.yaml` and restart Silima before authenticating. Network administrators may block access to GitHub without affecting gameplay. The attempted-check flag and returned release tag, if any, are kept in browser session storage; if that storage is unavailable, the check is limited to once per page load.
 
 ## Administrative Access
 

@@ -5,6 +5,7 @@
  */
 
 import { AdminView } from "./admin-view.js";
+import { checkForUpdate } from "./admin-update.js";
 
 const $ = id => document.getElementById(id);
 const view = new AdminView();
@@ -19,6 +20,21 @@ let authenticated = false;
 let reconnectTimer;
 let refreshTimer;
 let shuttingDown = false;
+// Invalidate asynchronous results when the connection changes or update checks are disabled.
+let updateCheckGeneration = 0;
+
+/**
+ * Handles the update-check preference sent only after successful authentication.
+ * The browser check runs independently of the connection and never delays the dashboard.
+ */
+async function handleUpdateCheck(preference) {
+    const generation = ++updateCheckGeneration;
+    view.showUpdate(null);
+    if (preference?.enabled !== true || typeof preference.version !== "string") return;
+
+    const newer = await checkForUpdate(preference.version);
+    if (authenticated && generation === updateCheckGeneration) view.showUpdate(newer);
+}
 
 /**
  * Sends a command envelope only when the socket is open and the client is authenticated, except
@@ -66,6 +82,7 @@ function connect() {
     // Reset local session state and stop the refresh timer before scheduling reconnect.
     socket.addEventListener("close", () => {
         authenticated = false;
+        updateCheckGeneration++;
         view.setAuthenticated(false);
         view.setConnection("offline", shuttingDown ? "Server stopped" : "Disconnected");
         clearInterval(refreshTimer);
@@ -109,6 +126,7 @@ function connect() {
             case "selected-input": view.renderInput(message.value); break;
             case "pollUpdate": view.renderPoll(message.value); break;
             case "version": view.showVersion(message.value); break;
+            case "update-check": void handleUpdateCheck(message.value); break;
             case "admin-log": view.addLog(message.value?.level, message.value?.message); break;
             case "admin-error": view.notice(String(message.value), true); break;
             default: break;

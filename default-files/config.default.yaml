@@ -5,6 +5,8 @@ administration:
   name: ""
   # Stored Argon2 verifier; setup fills this in. Do not place a plaintext password here.
   password: ""
+  # Allow one optional GitHub release check per authenticated administrator browser session.
+  check-for-updates: true
 
 # Options for the separate SVG standardization utility.
 svg:

@@ -1,10 +1,12 @@
 \Needspace{8\baselineskip}
 \section{Network Activity}
 
-Silima is designed to operate entirely within a local area
+Silima is designed to operate within a local area
 network (LAN). No internet connection, external cloud service,
 or third-party infrastructure is required for normal operation.
-Silima does not send telemetry to external services.
+Silima does not send telemetry to external services. An optional
+GitHub release availability check is enabled by default; it can
+be disabled without affecting local operation.
 
 \subsection{Network Ports}
 
@@ -28,6 +30,12 @@ Silima uses the following network ports and protocols:
     Multicast DNS (mDNS) service discovery on the local network.
     This allows compatible devices to resolve the Silima host's
     \texttt{.local} name without requiring an external DNS service.
+
+    \item[TCP 443 (optional outbound):]
+    The authenticated administrator's browser may make one HTTPS
+    request to the public GitHub API per browser tab session
+    to check for new releases. Neither the student interface nor the
+    Silima server makes this request.
 \end{description}
 
 After initial setup, the HTTP services listen on all IPv4
@@ -72,6 +80,14 @@ Some application resources may be cached by the student's
 web browser using standard browser caching mechanisms,
 as with ordinary websites. These resources are subject
 to the browser's normal caching and data removal policies.
+
+The optional administrator update check sends no installed version,
+student data, gameplay inputs, logs, passwords, or authentication
+credentials. GitHub may receive ordinary request metadata, such as
+the public IP address, browser information, and the CORS Origin
+of the administrator page (scheme, hostname, and port).
+The request omits credentials and the Referer header.
+The update check is described in the Updates and Maintenance section.
 
 \subsection{Connection Security}
 
@@ -123,6 +139,9 @@ Network administrators are encouraged to:
           connections where appropriate.
     \item Avoid exposing Silima's services to the public
           internet.
+    \item Disable the optional GitHub update check in the
+          configuration or block access to GitHub if required
+          by institutional policy.
     \item Use existing firewall rules and network
           segmentation where appropriate.
 \end{itemize}
