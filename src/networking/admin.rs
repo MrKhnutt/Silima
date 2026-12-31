@@ -217,10 +217,16 @@ pub async fn handleClient(
                         // &waTx preserves the sender for later commands on this connection.
                         match (mode, &waTx) {
                             (Some(mode), Some(WatchEndpoint::Sender(tx))) => {
-                                if tx.send((
-                                    mode,
-                                    *Gamestate::incrementState(&mut sessionID)
-                                )).is_ok() {
+                                if tx.is_closed() {
+                                    Some(rejectCommand(&logTx, "Gamemode service is unavailable."))
+                                } else if tx.send_if_modified(|(currentMode, stateID)| {
+                                    if *currentMode == mode 
+                                        { return false; }
+                                        
+                                    *currentMode = mode;
+                                    Gamestate::incrementState(stateID);
+                                    true
+                                }) {
                                     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::AdminCommand,
                                         format!("Administrator requested gamemode {mode:?}"), None).emit(&logTx);
                                     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
@@ -228,7 +234,7 @@ pub async fn handleClient(
                                     )));
                                     None
                                 } else {
-                                    Some(rejectCommand(&logTx, "Gamemode service is unavailable."))
+                                    Some(rejectCommand(&logTx, "Duplicate command recieved"))
                                 }
                             }
                             _ => Some(rejectCommand(&logTx, "Invalid gamemode.")),
