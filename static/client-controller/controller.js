@@ -171,15 +171,22 @@ function pressRight()   { buttonPressed = "RIGHT"; }
 /**
  * Binds each controller element's data-input attribute to its corresponding button callback.
  */
-function setup() {
-    const buttons = document.querySelectorAll("[data-input]");
+async function setup() {
+    const view = document.getElementById("client-view");
+    const response = await fetch("/views/controller/controller.html");
+    if (!response.ok) {
+        throw new Error(`Controller view request failed: ${response.status}`);
+    }
+    view.innerHTML = await response.text();
+
+    const buttons = view.querySelectorAll("[data-input]");
 
     for (let i = 0; i < buttons.length; i++) {
         buttons[i].onclick = listeners[buttons[i].dataset.input];
     }
 }
 
-setup();
+setup().catch(error => console.error("Unable to load controller view:", error));
 
 // document.addEventListener("DOMContentLoaded", async () => {
 //     versionUpdate("0.0.0", checkHash());
