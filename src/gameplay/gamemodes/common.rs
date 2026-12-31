@@ -144,7 +144,9 @@ impl Gamestate {
     /// Converts the selected numeric ID to a button and publishes a `SelectedInput` event for the
     /// emulator service. Logs failed broadcasts.
     pub(super) fn submitInput(&mut self, winningId: i32) {
-        if let Err(e) = self.bcTx.send(SilEvent::SelectedInput(Button::from(winningId as u8))) {
+        if let Err(e) = self.bcTx.send(SilEvent::SelectedInput(
+            (Button::from(winningId as u8), self.stateID)
+        )) {
             LogEntry::new(Task::Gameplay, Severity::Error, ErrorCode::ServiceFailed,
                 "Failed to publish selected input", Some(e.to_string())).emit(&self.logTx);
         }
@@ -246,7 +248,10 @@ impl Gamestate {
                 true
             }
             SilEvent::Input(input)                  => {
+                // check if state is invalid
                 // parse the input and add it to the map
+                if input.stateID != self.stateID 
+                    { return true; }
                 self.castVote(input.clientId, input.input.as_str().into());
                 true
             }

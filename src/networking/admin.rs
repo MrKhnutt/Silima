@@ -15,11 +15,8 @@ use tokio_util::sync::CancellationToken;
 use super::protocol;
 use crate::{
     core::{
-        config, events::{AdminAction, Gamemode, MessageType, SilEvent},
-        error::ErrorCode,
-        logging::{LogSender, LogEntry, Task, Severity},
-    },
-    networking::{self, WatchEndpoint},
+        config, error::ErrorCode, events::{AdminAction, Gamemode, MessageType, SilEvent}, logging::{LogEntry, LogSender, Severity, Task},
+    }, gameplay::gamemodes::Gamestate, networking::{self, WatchEndpoint},
 };
 
 /// Converts a server message into the browser's severity label and text. Ping messages use the
@@ -99,6 +96,11 @@ pub async fn handleClient(
     let (mut wsSender, mut wsReceiver) = socket.split();
     let mut bcRx = bcTx.subscribe();
     let mut verified = false;
+
+    let Some(WatchEndpoint::Sender(tx)) = waTx.as_ref() else {
+        panic!("Watch sender unavailable");
+    };
+    let mut sessionID = tx.borrow().1;
 
     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::ClientConnected,
         "Admin connected", None).emit(&logTx);
@@ -215,7 +217,10 @@ pub async fn handleClient(
                         // &waTx preserves the sender for later commands on this connection.
                         match (mode, &waTx) {
                             (Some(mode), Some(WatchEndpoint::Sender(tx))) => {
-                                if tx.send(mode).is_ok() {
+                                if tx.send((
+                                    mode,
+                                    *Gamestate::incrementState(&mut sessionID)
+                                )).is_ok() {
                                     LogEntry::new(Task::Networking, Severity::Info, ErrorCode::AdminCommand,
                                         format!("Administrator requested gamemode {mode:?}"), None).emit(&logTx);
                                     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
@@ -253,7 +258,7 @@ pub async fn handleClient(
                     // additional serialization is needed because both already carry JSON.
                     Ok(SilEvent::AdminSnapshot(json)) | Ok(SilEvent::PollUpdate(json)) => Some(json),
                     Ok(SilEvent::SelectedInput(button)) => {
-                        Some(protocol::adminMessage("selected-input", button.asStr()))
+                        Some(protocol::adminMessage("selected-input", button.0.asStr()))
                     }
                     Ok(SilEvent::ServerError(msg)) => {
                         Some(logPackage("error", msg))

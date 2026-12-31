@@ -89,13 +89,14 @@ pub struct Gamestate {
     settings    : config::Gamestate,
     /// Currently active mode.
     state       : Gamemode,                         // curr game state
+    stateID     : u32,
 
     /// Publishes gameplay results and status.
     pub bcTx        : broadcast::Sender<SilEvent>,  // broadcast channel
     /// Receives session events.
     pub bcRx        : broadcast::Receiver<SilEvent>,//
     /// Observes the latest administrator-selected mode.
-    pub waRx        : watch::Receiver<Gamemode>,    // watch channel
+    pub waRx        : watch::Receiver<(Gamemode, u32)>,    // watch channel
     /// Sends structured log entries to the logging service.
     logTx           : LogSender,
 
@@ -124,20 +125,21 @@ impl Gamestate {
     /// Panics if the selected mode has a zero voting period or no Tokio timer is available.
     pub fn new(
         bcTx        : broadcast::Sender<SilEvent>,
-        mut waRx    : watch::Receiver<Gamemode>,
+        mut waRx    : watch::Receiver<(Gamemode, u32)>,
         sdToken     : CancellationToken,
         config      : config::Config,
         logTx       : LogSender,
     ) -> Self {
         // Watch keeps the latest mode. borrow_and_update returns a temporary reference guard and
         // marks that value seen; * copies the Gamemode out before the guard is dropped.
-        let state = *waRx.borrow_and_update();
+        let (state, stateID) = *waRx.borrow_and_update();
         let interval = Self::calculateInterval(&config.gamemodeDefaults, state);
 
         // Self refers to the type being constructed (Gamestate). A field name used alone is
         // shorthand for field: field, moving its local value into the struct.
         Self {
             state,
+            stateID,
 
             // clone shares the broadcast sender's underlying channel; subscribe creates a new
             // receiver with its own position in the event stream.
@@ -181,7 +183,7 @@ impl Gamestate {
                 break;
             }
 
-            self.state = *self.waRx.borrow_and_update();
+            (self.state, self.stateID) = *self.waRx.borrow_and_update();
 
             // The mutable borrow of self lasts through the awaited governance routine. When that
             // mode returns, the outer loop can read the next mode and dispatch again.
@@ -281,6 +283,10 @@ impl Gamestate {
                 { &self.config.pause_defaults } // paused
         }
     }
-
+    pub fn incrementState(stateID: &mut u32) -> &u32{
+        // golden ratio number to obsfiscuate
+        *stateID = stateID.wrapping_add(2_654_435_761);
+        stateID
+    }
 }
 

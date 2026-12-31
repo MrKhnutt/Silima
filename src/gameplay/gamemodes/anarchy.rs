@@ -49,6 +49,8 @@ pub(super) async fn governance(state: &mut Gamestate) {
                         if button != Button::Invalid
                             && state.voteMap.contains_key(&input.clientId)
                         {
+                            if input.stateID != state.stateID { continue; }
+                            
                             activeInput = button;
                         }
                     }

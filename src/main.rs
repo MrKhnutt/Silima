@@ -182,7 +182,7 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
     // receivers; watch retains the latest value rather than a queue. _bcRx is still a binding,
     // despite the unused-variable warning being suppressed.
     let (bcTx, _bcRx) = broadcast::channel(CAPACITY);
-    let (waTx, waRx) = watch::channel(config.gamemodeDefaults.initial_state.into());
+    let (waTx, waRx) = watch::channel((config.gamemodeDefaults.initial_state.into(), rand::random::<u32>()));
 
     // Cloning these channel handles and cancellation tokens shares the underlying channels and
     // shutdown state, rather than creating independent ones.

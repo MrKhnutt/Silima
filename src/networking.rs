@@ -38,9 +38,9 @@ use crate::core::{
 /// An optional, direction-specific endpoint for a gamemode watch channel.
 pub enum WatchEndpoint {
     /// Allows a handler to publish a new gamemode.
-    Sender(watch::Sender<Gamemode>),
+    Sender(watch::Sender<(Gamemode, u32)>),
     /// Allows a handler to observe the current gamemode.
-    Receiver(watch::Receiver<Gamemode>),
+    Receiver(watch::Receiver<(Gamemode, u32)>),
 }
 
 /// Upgrades an HTTP request to a WebSocket and transfers the socket, session channels,

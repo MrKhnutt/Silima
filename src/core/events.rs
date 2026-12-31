@@ -72,7 +72,8 @@ pub struct Input {
     pub clientId    : u16,      ////// Atomic Client Id
     /// Controller label received from the client, not yet validated as a `Button`.
     pub input       : String,   ////// The Input
-    pub gamemode    : Gamemode
+    pub gamemode    : Gamemode,
+    pub stateID     : u32,
 }
 
 // Unlike a C enum, variants can carry values of different types (e.g. ClientConnected holds an ID).
@@ -87,7 +88,7 @@ pub enum SilEvent {
     /// Raw student input awaiting vote registration and selection.
     Input(Input),               // Controller Input
     /// Winning or otherwise selected controller button for the emulation service.
-    SelectedInput(Button),      // Verified Input
+    SelectedInput((Button, u32)),      // Verified Input
     /// Serialized administrator state snapshot.
     AdminSnapshot(String),      // Authenticated admin state snapshot
     /// Serialized poll result, ordered with the selected input first.

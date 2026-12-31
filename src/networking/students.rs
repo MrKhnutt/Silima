@@ -92,7 +92,7 @@ pub async fn handleClient(
     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
         format!("Client {userID} connected"))));
     let _ = bcTx.send(SilEvent::ClientConnected(userID));
-    let mut state = *waRx.borrow_and_update();
+    let (mut state, mut stateID) = *waRx.borrow_and_update();
 
     let mut versionWarning = false;
 
@@ -147,7 +147,8 @@ pub async fn handleClient(
                                                 .as_str()
                                                 .unwrap_or(Button::Invalid.asStr())
                                                 .into(),
-                                gamemode : state
+                                gamemode : state,
+                                stateID,
                             }));
                             Ok("Ok")
                         }
@@ -203,7 +204,7 @@ pub async fn handleClient(
         }
         result = waRx.changed() => {
             if let Ok(gamestate) = result {
-                state = *waRx.borrow_and_update();
+                (state, stateID) = *waRx.borrow_and_update();
             };
         }
         result = bcRx.recv() => {

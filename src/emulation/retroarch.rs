@@ -117,11 +117,11 @@ impl RetroArchService {
             result = self.bcRx.recv() => {
                 match result {
                     Ok(SilEvent::SelectedInput(button)) => {
-                        if let Err(e) = self.sendInput(button).await {
+                        if let Err(e) = self.sendInput(button.0).await {
                             LogEntry::fromError(Task::Emulation, Severity::Error, e).emit(&self.logTx);
                         } else {
                             LogEntry::new(Task::Emulation, Severity::Info, ErrorCode::InputTransmitted,
-                                format!("Transmitted RetroArch input {}", button.asStr()), None).emit(&self.logTx);
+                                format!("Transmitted RetroArch input {}", button.0.asStr()), None).emit(&self.logTx);
                         }
                     }
                     Ok(_) => {}
