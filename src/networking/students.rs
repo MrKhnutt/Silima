@@ -45,13 +45,25 @@ pub async fn handleClient(
     token   : CancellationToken,
     bcTx    : broadcast::Sender<SilEvent>,
     logTx   : LogSender,
-    _wa     : Option<WatchEndpoint>
+    wa      : Option<WatchEndpoint>
 ){
     // fetch_add increments the counter atomically and returns its previous value, so concurrent
     // connections can claim IDs without a mutex. Relaxed ordering is sufficient for this counter
     // alone; u16 can eventually wrap.
     let userID = ATOMIC_ID.fetch_add(1, Ordering::Relaxed);
     let mut bcRx = bcTx.subscribe();
+    let mut waRx = match wa {
+        Some(WatchEndpoint::Receiver(wa)) => {
+            //Todo: log successful handoff to client
+            wa
+        }
+        _ => {
+            //Todo: log failure
+            // notify client of failure
+            // disconnect
+            return;
+        }
+    };
 
     // Destructure the WebSocket into a mutable outgoing sink and incoming stream. Each half can be
     // advanced independently.
@@ -80,6 +92,7 @@ pub async fn handleClient(
     let _ = bcTx.send(SilEvent::ServerMessage(MessageType::Info(
         format!("Client {userID} connected"))));
     let _ = bcTx.send(SilEvent::ClientConnected(userID));
+    let mut state = *waRx.borrow_and_update();
 
     let mut versionWarning = false;
 
@@ -133,7 +146,8 @@ pub async fn handleClient(
                                 input    : recvJson["value"]
                                                 .as_str()
                                                 .unwrap_or(Button::Invalid.asStr())
-                                                .into()
+                                                .into(),
+                                gamemode : state
                             }));
                             Ok("Ok")
                         }
@@ -186,6 +200,11 @@ pub async fn handleClient(
                 }
                 None => { break; }
             }
+        }
+        result = waRx.changed() => {
+            if let Ok(gamestate) = result {
+                state = *waRx.borrow_and_update();
+            };
         }
         result = bcRx.recv() => {
             match result {

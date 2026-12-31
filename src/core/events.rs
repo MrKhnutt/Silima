@@ -8,7 +8,62 @@
 use axum::extract::ws::Message;
 use strum::IntoEnumIterator;
 
-use crate::emulation::button::Button;
+pub enum ClientView {
+    Controller      = 0,
+    Challenge       = 1,
+
+}
+pub enum ChallengeType {
+    Typing,
+    Mathematics(Math),
+    Programming,
+
+    Trivia(Trivia),
+
+    UnknownType,
+}
+pub struct Math {
+    pub Addition        : bool,
+    pub Subtraction     : bool,
+    pub Division        : bool,
+    pub Multiplication  : bool,
+
+    pub Algebra1        : bool,
+    pub Algebra2        : bool,
+    pub Geometry        : bool,
+}
+pub struct Trivia {
+    pub Biology     : bool,
+    pub Chemisty    : bool,
+    pub Astronomy   : bool,
+    pub Physics     : bool,
+    
+    pub History     : bool,
+
+    pub gradeLevel  : usize,
+}
+impl Trivia {
+    pub fn new() -> Self { Self {
+        Biology     : false,
+        Chemisty    : false,
+        Astronomy   : false,
+        Physics     : false,
+
+        History     : false,
+
+        gradeLevel  : 0,
+    }}
+    pub fn verifyTrivia(&self) -> Result<(), SilError> {
+        // TODO for later, verify that trivia parameters match
+        Err(SilError{
+            code : 200,
+            description: "validation failed".into(),
+            source: None
+        })
+    }
+}
+
+use crate::{core::error::SilError, emulation::button::Button};
 
 /// Raw controller input associated with the connection that submitted it.
 #[derive(Clone)]
@@ -16,7 +71,8 @@ pub struct Input {
     /// Numeric identifier assigned to this connection.
     pub clientId    : u16,      ////// Atomic Client Id
     /// Controller label received from the client, not yet validated as a `Button`.
-    pub input       : String    ////// The Input
+    pub input       : String,   ////// The Input
+    pub gamemode    : Gamemode
 }
 
 // Unlike a C enum, variants can carry values of different types (e.g. ClientConnected holds an ID).
@@ -172,7 +228,7 @@ impl From<u64> for Gamemode {
 #[derive(Clone)]
 pub enum AdminAction {
     /// Mode-change event variant; current administrator mode changes use the watch channel.
-    GamemodeChange(Gamemode),
+    GamemodeChange(Gamemode, u64),
     /// Reserved event for future trivia functionality.
     Trivia(u16, usize),
     /// Legacy Democracy-specific voting-period request.

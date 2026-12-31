@@ -64,6 +64,12 @@ pub enum ErrorCode {
     /// Opening a local web interface failed.
     BrowserOpenFailed   = 107,
 
+    // Meritocracy Challenges
+    /// validation failed, placeholder
+    InvalidTriviaFound  = 200,
+    /// 
+    /// 
+
     // #--YAML IMPORT CODES
     /// Reading the configuration file failed.
     YAMLFind            = 500,

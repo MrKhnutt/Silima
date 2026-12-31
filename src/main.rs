@@ -35,9 +35,8 @@ mod networking;
 mod core;
 
 use crate::{core::{
-    config::{Config, readYaml}, error::{ErrorCode, SilError},
-    events::{Gamemode, Input, SilEvent}, logging::{LoggingService, LogSender, LogEntry, Task, Severity},
-}, emulation::retroarch::RetroArchService, networking::WatchEndpoint};
+    config::{Config, readYaml}, error::{ErrorCode, SilError}, events::{Gamemode, Input, SilEvent}, logging::{LogEntry, LogSender, LoggingService, Severity, Task},
+}, emulation::retroarch::RetroArchService, networking::WatchEndpoint::{self, Receiver}};
 use crate::core::config;
 use crate::networking::{
     admin,
@@ -187,11 +186,12 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
 
     // Cloning these channel handles and cancellation tokens shares the underlying channels and
     // shutdown state, rather than creating independent ones.
-    let (clTx, clSd, clLog) = (bcTx.clone(), sdToken.clone(), logTx.clone());
+    let (clTx, clSd, clLog, clWa) 
+        = (bcTx.clone(), sdToken.clone(), logTx.clone(), waRx.clone());
     let clientController =
         Router::new()
             .route(
-                "/ws", 
+                "/ws",
                 any(
                     // move captures the router's handles by value so the callback can run after
                     // this function has moved on; |wsu: Type| is the closure parameter list.
@@ -202,7 +202,7 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
                             clSd,
                             students::handleClient,
                             clLog,
-                            None
+                            Some(WatchEndpoint::Receiver(clWa))
             )}))
             .nest_service("/media", ServeDir::new("media"))
             .nest_service("/frontend", ServeDir::new("frontend"))
@@ -262,7 +262,7 @@ async fn runSession(config: Config, logTx: LogSender) -> Result<(), SilError> {
 
     let mut gamestateService = Gamestate::new(
         bcTx.clone(),
-        waRx,
+        waRx.clone(),
         sdToken.clone(),
         config.clone(),
         logTx.clone(),
