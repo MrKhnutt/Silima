@@ -212,7 +212,7 @@ fn createManifest(dir: &str, config: ManifestOptions) -> Result<String, std::io:
 /// Panics if compilation of Windows resources fails.
 fn main() {
     const SRC_DIR   : &str  = "src";
-    const CLIENT_DIR: &str  = "static/client-controller";
+    const CLIENT_DIR: &str  = "static/client";
     const ADMIN_DIR : &str  = "static/admin";
     const BG_DIR    : &str  = "media/background";
 

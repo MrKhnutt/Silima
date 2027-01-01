@@ -33,7 +33,7 @@ use crate::{
 /// Build-time fingerprint of the Rust source.
 pub const SILIMA_BUILD_RS_HASH: &str = env!("BUILD_SRC_HASH");
 /// Build-time fingerprint of the student controller script.
-pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT-CONTROLLER_HASH");
+pub const SILIMA_BUILD_JS_HASH: &str = env!("BUILD_CLIENT_HASH");
 /// Package version embedded by Cargo.
 pub const SILIMA_BUILD_VER: &str = env!("CARGO_PKG_VERSION");
 
