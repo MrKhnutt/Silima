@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-    Student controller page. Shared scripts provide hashing, message serialization, animated
-    background, and version display; controller.js connects the controls to the session.
+    Student page shell. Shared scripts provide hashing, message serialization, animated
+    background, version display and the persistent client connection.
 -->
 <head>
     <meta charset="UTF-8">
@@ -12,7 +12,7 @@
 
     <link rel="icon" href="media/logo/icons/silimaColor.ico">
     
-    <link rel="stylesheet" href="controller.css">
+    <link rel="stylesheet" href="client.css">
     <link rel="stylesheet" href="frontend/css/background.css">
     <link rel="stylesheet" href="frontend/css/common.css">
 
@@ -23,7 +23,7 @@
 
     <script src="frontend/js/background.js" defer type="module"></script>
     <script src="frontend/js/common.js" defer></script>
-    <script src="controller.js" defer></script>
+    <script src="client.js" defer></script>
 </head>
 
 <body>
@@ -42,9 +42,9 @@
 <div class="silima-version"></div>
 
 <!-- Persistent student page shell. -->
-<main class="controller">
+<main class="client-shell" id="client-shell">
 
-    <!-- Live WebSocket state and current server host are updated by the controller script. -->
+    <!-- Live WebSocket state and current server host are updated by the shared client script. -->
     <section class="connection-status" aria-live="polite">
         <div>
             <span id="status-light"></span>
